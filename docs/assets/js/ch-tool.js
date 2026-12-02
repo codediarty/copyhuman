@@ -188,7 +188,7 @@
      PDF 저장은 cert.js(AMCert)가 따로 그린 문서(확인란 · 정보표 · 분석 정보 · 검사 기준 · 판정 및 종합 의견 · 본문 표시 · 쪽 번호) */
   var REPS = {}, repSeq = 0;
   var BRAND = { ko: '카피휴먼', en: 'CopyHuman', domain: 'copyhuman.kr', op: '성균관컨설팅', color: '#4f46e5', soft: '#eef0fd', wm: 'CopyHuman', engine: '카피휴먼 판별 엔진' };
-  function wmSvg() { var w = document.querySelector('.logo svg.wm'); return w ? w.outerHTML.replace(/\sclass="wm"/, ' class="wm rc-wmsvg"') : ''; }
+  function wmSvg() { var w = document.querySelector('.logo svg.wm'); return w ? w.outerHTML.replace(/\sclass="wm"/, ' class="wm rc-wmsvg"').replace(/class="wm-c"/g, 'class="wm-c" fill="#373c3e"').replace(/class="wm-h"/g, 'class="wm-h" fill="#4f46e5"') : ''; }   // 결과확인서(메일 PDF)에서도 Copy 먹색 · Human 브랜드색
   function codeMask() { var c = String((CH.pass && CH.pass.code) || '').replace(/[^0-9A-Za-z]/g, ''); return c ? '••••-' + c.slice(-4).toUpperCase() : ''; }
   function stampOf(at) { var d = new Date(at), p = function (x) { return ('0' + x).slice(-2); }; return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function repNo(N, src, at) {
