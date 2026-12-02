@@ -1265,3 +1265,10 @@ a.card:hover .more { color: var(--brand); }
   .rc-h > .rep-tools { position: static; margin-top: 12px; }
   .rc-h > .rep-tools .rt-btn { width: 100%; justify-content: center; height: 42px; font-size: 14px; }
 }
+
+/* 2026.12.02 18:32 상세 검사 결과서 PDF 다운로드 줄(휴머나이징 단추 아래 보조 줄) · PDF 만드는 중 단추 */
+.rep-cta.rc-det { background: transparent; }
+.rep-cta.rc-det .rc-t b { font-size: 15.5px; }
+.rep-cta.rc-det .rc-go { min-height: 50px; font-size: 15px; font-weight: 700; }
+.rt-btn.is-busy { opacity: .6; pointer-events: none; }
+@media (max-width: 480px) { .rep-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .rep-stats > div { padding: 10px 11px; border-radius: 12px; align-content: space-between; } .rep-stats dt { font-size: 11.5px; line-height: 1.35; word-break: keep-all; } .rep-stats dd { font-size: 19px; } }   /* 분석 정보가 낮추기 단추 위로 올라가 휴대폰에서 두 줄로 */
