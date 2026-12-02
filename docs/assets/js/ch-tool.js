@@ -355,9 +355,9 @@
       '<div class="pay-h"><span class="eyebrow">AI 휴머나이징</span><h3>' + head + '</h3>' +
       '<p>' + (risky ? '<b>AI 작성률에 필터링되는 문장을 인간화(휴머나이징)해 드립니다.</b> ' : '') + sub + ' 이 글 ' + CH.n(t.length) + '자 기준.</p></div>' + toneHtml(t) +
       '<div class="pay-opts">' + humCard(t, N) +
-      '<div class="pay-opt"><h4>전체 결과만 먼저 보기</h4><p class="cost"><b>' + CH.tk(det) + '토큰</b>' + (det > 0 ? '' : ' · 600자 이하는 토큰 없이') + '</p>' +
+      '<div class="pay-opt"><h4>상세 검사 결과</h4><p class="cost"><b>' + CH.tk(det) + '토큰</b>' + (det > 0 ? '' : ' · 600자 이하는 토큰 없이') + '</p>' +
       '<ul><li>AI 패턴 문장 ' + N.aiN + '개 전부의 위치와 AI 점수</li><li>표현별 AI 패턴과 바꿀 말</li></ul>' +
-      '<button class="btn btn-g btn-block" type="button" data-act="full">' + (hasPass ? '전체 결과 열기' : '토큰 충전하고 전체 결과 보기') + '</button></div>' +
+      '<button class="btn btn-g btn-block" type="button" data-act="full">' + (hasPass ? '상세 검사 결과 열기' : '토큰 충전하고 상세 검사 결과 보기') + '</button></div>' +
       '<div class="pay-opt"><h4>어떻게 바뀌는지 먼저 보기</h4><p class="cost"><b>무료</b> · 첫 문단만</p>' +
       '<ul><li>첫 문단을 사람 말투로 바꾼 모습</li><li>무엇을 왜 바꿨는지는 유료 결과에서</li></ul>' +
       '<button class="btn btn-g btn-block" type="button" data-act="taste">첫 문단 무료로 보기</button></div></div>' +   // 13.34 대표 '20% 미만 10% 미만 이렇게 나누지말고': 목표별 표(planFold)는 보이지 않음
