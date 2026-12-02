@@ -34,7 +34,8 @@
   }
   function pasted(t) { var s = String(t == null ? '' : t); if (s.normalize) s = s.normalize('NFC'); return unwrap(canon(s)); }
   function noSp(t) { return String(t || '').replace(/\s+/g, '').length; }
-  function nowStr() { var d = new Date(), p = function (x) { return ('0' + x).slice(-2); }; return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  var NOW_AT = 0;   // 2026.12.02 지난 결과를 다시 보일 때는 처음 만든 시각으로
+  function nowStr() { var d = NOW_AT ? new Date(NOW_AT) : new Date(), p = function (x) { return ('0' + x).slice(-2); }; return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function seq(list, fn) { var out = []; return list.reduce(function (p, x, i) { return p.then(function () { return fn(x, i); }).then(function (r) { out.push(r); }); }, Promise.resolve()).then(function () { return out; }); }
   /* 2026.11.22 처리 속도만(대표: '엔진 성능이나 결과가 바뀌면 절대 안 됨', AIMarker 13.30 과 같게): 6,000자 조각(묶음)을 PAR 개씩 동시에 보내고
      결과는 원래 순서대로 모음. 조각마다 보내는 값(글 · 말투 · 버전 · 코드)은 하나씩 보낼 때와 똑같음. ready() 가 거짓인 동안(말투 '자동'이 아직 안 정해짐)은
@@ -77,9 +78,11 @@
 
   /* 서버 · 간이 엔진 결과를 같은 꼴로 */
   /* 엔진이 보낸 문구를 사이트의 확정적인 말로: 의심 → 검출 */
+  function josaFix(t) { return t.replace(/'([^']*[가-힣])'과 /g, function (m, w) { return "'" + w + "'" + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 === 0 ? '와 ' : '과 '); }); }   // 2026.12.02 받침 없는 말 뒤 '와'
   function firm(t) {
     if (typeof t !== 'string') return t;
-    return t.replace(/AI 의심 문장/g, 'AI 패턴 문장').replace(/AI 검출 문장/g, 'AI 패턴 문장').replace(/의심 문장/g, 'AI 패턴 문장').replace(/검출 문장/g, 'AI 패턴 문장')
+    if (window.AMCert && AMCert.patText) t = AMCert.patText(t);   // 2026.12.02 12:43 대표: 엔진 특성 이름 → 카피휴먼 AI 생성 패턴 이름
+    return josaFix(t).replace(/AI 의심 문장/g, 'AI 패턴 문장').replace(/AI 검출 문장/g, 'AI 패턴 문장').replace(/의심 문장/g, 'AI 패턴 문장').replace(/검출 문장/g, 'AI 패턴 문장')
       .replace(/AI 의심 구간/g, 'AI 패턴 구간').replace(/AI 검출 구간/g, 'AI 패턴 구간').replace(/의심 구간/g, 'AI 패턴 구간').replace(/검출 구간/g, 'AI 패턴 구간')
       .replace(/\(높음 (\d+) · 중간 (\d+) · 낮음 (\d+)\)/g, function (m, a) { return '(AI 점수 85 이상 ' + a + '개)'; }).replace(/높음 · 중간 문장부터/g, 'AI 점수가 높은 문장부터')
       .replace(/AI 작성 패턴과 비슷한 문장으로 검출되었습니다/g, 'AI 패턴 문장으로 검출되었습니다').replace(/현재 상태로 제출 · 게시하는 것은 권장하지 않습니다\./g, '이 상태로는 제출하지 마세요.');
@@ -112,8 +115,8 @@
     return N;
   }
   function opinionOf(M) {
-    var o = [], top = M.feat.slice(0, 2).map(function (f) { return "'" + f.name + "'"; }).join('과 ');
-    o.push('검사한 글 ' + CH.n(M.chars) + '자 가운데 AI 패턴 문장은 ' + CH.n(M.flagChars != null ? M.flagChars : M.aiChars) + '자(' + (M.flagRate != null ? M.flagRate : M.rate) + '%)이고, 문장마다 AI 점수를 글자 수만큼 반영한 AI 작성률은 ' + M.rate + '%입니다.');
+    var o = [], f2 = M.feat.slice(0, 2), top = f2.map(function (f) { return "'" + f.name + "'"; }).join(f2.length > 1 && /[가-힣]$/.test(f2[0].name) && (f2[0].name.charCodeAt(f2[0].name.length - 1) - 0xAC00) % 28 === 0 ? '와 ' : '과 ');   // 2026.12.02 받침 없으면 '와'
+    o.push('검사한 글 ' + CH.n(M.chars) + '자 가운데 AI 패턴 문장은 ' + CH.n(M.flagChars != null ? M.flagChars : M.aiChars) + '자(' + (M.flagRate != null ? M.flagRate : M.rate) + '%)이고, AI 작성률은 ' + M.rate + '%입니다.');   // 12:59 대표 '시크릿은 일일이 말할 필요 없음': 계산식 뺌
     o.push(M.segN + '개 구간 가운데 ' + M.segAi + '개 구간에서 AI 패턴이 뚜렷합니다.');
     if (top) o.push('가장 많이 나온 AI 문체 특성은 ' + top + '입니다.');
     o.push('AI 패턴 문장은 ' + M.aiN + '개(AI 점수 85 이상 ' + M.lv.hi + '개)입니다. AI 점수가 높은 문장부터 고치면 AI 작성률이 가장 크게 내려갑니다.');
@@ -159,41 +162,81 @@
       var t = esc(s.t);
       if (s.ai && !s.lock && s.g) {
         var c = s.g === 3 ? 'hi' : s.g === 2 ? 'mid' : 'low';
-        buf.push('<span class="s s-' + c + '" title="AI 패턴 · AI 점수 ' + (s.p != null ? s.p : '') + '">' + t + '<span class="sc">AI' + (s.p != null ? ' ' + s.p : '') + '</span></span>');
+        buf.push('<span class="s s-' + c + '" title="AI 패턴 · AI 점수 ' + (s.p != null ? s.p : '') + '">' + t + '<span class="sc">AI 패턴 감지</span></span>');
       } else buf.push('<span class="s">' + t + '</span>');
     });
     flush();
     return out.join('');
   }
   function featHtml(feat) {
-    if (!feat.length) return '<p class="muted small">뚜렷한 AI 문체 특성이 나오지 않았습니다.</p>';
+    if (!feat.length) return '<p class="muted small">뚜렷한 AI 생성 패턴이 나오지 않았습니다.</p>';
     return '<div class="feats">' + feat.slice(0, 8).map(function (f) {
       var lock = !!f.lock;
       var tags = lock ? '<span>잠긴 예시</span><span>바꿀 표현</span>' : (f.tags || []).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('');
-      return '<div class="feat' + (lock ? ' lock' : '') + '"><div class="feat-h"><b>' + esc(f.name) + '</b><span>' + CH.n(f.n) + '곳' + (f.segs ? ' · ' + f.segs + '구간' : '') + '</span></div><p>' + esc(f.why || '') + '</p>' + (tags ? '<div class="tags"' + (lock ? ' aria-hidden="true"' : '') + '>' + tags + '</div>' : '') + (lock ? '<p class="small muted">' + ico('lock') + ' 표현별 위치와 바꿀 말은 전체 결과에서 보입니다.</p>' : '') + '</div>';
+      var pt = window.AMCert && AMCert.pat ? AMCert.pat(f) : { name: f.name, why: f.why };   // 12:43 대표 'AI 문체 특성도 우리만의 패턴으로'
+      return '<div class="feat' + (lock ? ' lock' : '') + '"><div class="feat-h"><b>' + esc(pt.name) + '</b><span>' + CH.n(f.n) + '곳' + (f.segs ? ' · ' + f.segs + '구간' : '') + '</span></div><p>' + esc(pt.why || f.why || '') + '</p>' + (tags ? '<div class="tags"' + (lock ? ' aria-hidden="true"' : '') + '>' + tags + '</div>' : '') + (lock ? '<p class="small muted">' + ico('lock') + ' 표현별 위치와 바꿀 말은 전체 결과에서 보입니다.</p>' : '') + '</div>';
     }).join('') + '</div>';
   }
   function engV(v, d) { var m = /^(\d+)\.(\d+)/.exec(String(v || '')); return m ? m[1] + '.' + m[2] : d; }   // 서버 판 '1.3.0' → '1.3'
   function engineLine(N) {
     return N.engine === 'lite' ? '카피휴먼 간이 엔진 CH-Lite 1.0' : '카피휴먼 판별 엔진 DET ' + engV(N.ver, '1.2') + (N.critName ? ' · ' + esc(N.critName.replace(/^(AIMarker|카피휴먼) 판정 기준/, '판정 기준')) : '');
   }
+  /* 2026.12.02 대표('세 가지를 더한 화면 … 조잡하진 않은지' → '낮춘 파일 다운로드와 PDF 저장이 헷갈림'): 상세 결과확인서 머리에만 '결과확인서 PDF 저장' 하나.
+     다듬은 글 화면은 다운로드 단추 아래 '파일을 메일로도 받기' 한 줄만(humAct). 인쇄 · PDF 에는 나오지 않음 */
+  /* 2026.12.02 11:58 대표('결과확인서 디자인 개선 · 카피킬러 참고 · 고객 정보 · 검사 시간 전문성 있게 · 브랜드'):
+     화면 머리에 브랜드 + 정보표(검사번호 · 검사일시 · 문서명 · 검사 범위 · 발급형태 · 이용 코드 · 검사 엔진 · 비고).
+     PDF 저장은 cert.js(AMCert)가 따로 그린 문서(확인란 · 정보표 · 분석 정보 · 검사 기준 · 판정 및 종합 의견 · 본문 표시 · 쪽 번호) */
+  var REPS = {}, repSeq = 0;
+  var BRAND = { ko: '카피휴먼', en: 'CopyHuman', domain: 'copyhuman.kr', op: '성균관컨설팅', color: '#4f46e5', soft: '#eef0fd', wm: 'CopyHuman', engine: '카피휴먼 판별 엔진' };
+  function wmSvg() { var w = document.querySelector('.logo svg.wm'); return w ? w.outerHTML.replace(/\sclass="wm"/, ' class="wm rc-wmsvg"') : ''; }
+  function codeMask() { var c = String((CH.pass && CH.pass.code) || '').replace(/[^0-9A-Za-z]/g, ''); return c ? '••••-' + c.slice(-4).toUpperCase() : ''; }
+  function stampOf(at) { var d = new Date(at), p = function (x) { return ('0' + x).slice(-2); }; return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function repNo(N, src, at) {
+    if (N.cn && !/^L-/.test(N.cn)) return N.cn;
+    var d = new Date(at), p = function (x) { return ('0' + x).slice(-2); };
+    var h = String(LITE.hash(String(src || (N.sentences || []).map(function (x) { return x.t || ''; }).join(' ')))).replace(/[^0-9a-z]/gi, '').toUpperCase();
+    return (N.engine === 'lite' ? 'CL-' : 'CH-') + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + (h + '000000').slice(0, 6);
+  }
+  function engName(N) { return N.engine === 'lite' ? 'CH-Lite 1.0(간이)' : 'DET ' + engV(N.ver, '1.2'); }
+  function cell(k, v, w) { return '<div' + (w ? ' class="w"' : '') + '><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }
+  function humMemo(h) { return h && h.after != null ? '휴머나이징 전 AI 작성률 ' + h.before + '% → 휴머나이징 후 ' + h.after + '%' : ''; }
+  function certData(R) {
+    var N = R.N, ctx = R.ctx || {};
+    return {
+      no: R.no, doc: ctx.docName || KINDKO[ctx.kind] || '붙여 넣은 글', user: { code: CH.pass && CH.pass.code, email: CH.sget('ch_mail') || '' },
+      chars: N.total || N.chars, charsNs: N.total && N.chars && N.chars !== N.total ? N.chars : 0, n: N.n, rate: N.rate, band: N.band, stats: { aiN: N.aiN, hi: N.lv.hi, mid: N.lv.mid, low: N.lv.low, segN: N.segN, segAi: N.segAi },
+      checkedAt: stampOf(R.at), issuedAt: stampOf(Date.now()), engine: engName(N), critName: String(N.critName || '').replace(/^(AIMarker|카피휴먼) 판정 기준/, '카피휴먼 판정 기준'),
+      thr: { risk: 20, unfit: 40, mid: 65 }, opinion: N.opinion, sentences: N.sentences, feat: N.feat
+    };
+  }
+  function repTools() {
+    return '<div class="rep-tools" data-noprint><button class="rt-btn" type="button" data-act="pdf">' + ico('print') + '<span>결과확인서 PDF 저장</span></button></div>';
+  }
   function reportHtml(N, ctx) {
+    ctx = ctx || {};
+    var at = NOW_AT || Date.now(), rid = 'r' + (++repSeq), no = repNo(N, '', at), hm = humMemo(ctx.hum), code = codeMask(), wm = wmSvg();
+    REPS[rid] = { N: N, ctx: ctx, at: at, no: no };
     var b = N.band, k = b.key;
     var cutNote = N.cut ? '<div class="lockline">' + ico('lock') + '<span>앞 ' + CH.n(N.checked || FREE_MAX) + '자만 검사했습니다(전체 ' + CH.n(N.total) + '자). 나머지 부분까지 검사하려면 전체 결과를 여세요.</span></div>' : '';
     var lockNote = N.locked && N.aiN > (N.shown || 0) ? '<div class="lockline">' + ico('lock') + '<span>AI 패턴 문장 <b>' + N.aiN + '개</b> 가운데 가장 뚜렷한 <b>' + (N.shown || 0) + '개</b>만 표시했습니다. 나머지 ' + (N.aiN - (N.shown || 0)) + '개는 전체 결과에서 보입니다.</span></div>' : '';
     var liteNote = N.engine === 'lite' ? '<p class="fine">엔진 서버와 연결되지 않아 이 브라우저 안의 간이 엔진으로 검사했습니다. 수치는 간이 엔진 기준이며 서버 엔진 결과와 다를 수 있습니다.</p>' : '';
-    return '<article class="rep" aria-label="AI 작성률 검사 결과">' +
-      '<header class="rep-h"><div><small>카피휴먼 AI 작성률 검사</small><h3>상세 결과확인서</h3></div>' +
-      '<dl class="rep-meta"><dt>검사번호</dt><dd>' + esc(N.cn || '-') + '</dd><dt>검사일시</dt><dd>' + nowStr() + '</dd><dt>문서</dt><dd>' + esc(ctx.docName || KINDKO[ctx.kind] || '붙여 넣은 글') + '</dd><dt>글자 수</dt><dd>' + CH.n(N.total || N.chars) + '자</dd></dl></header>' +
+    var info = '<dl class="rc-info">' + cell('검사번호', '<span class="mono">' + esc(no) + '</span>') + cell('검사일시', stampOf(at)) +
+      cell('문서명', esc(ctx.docName || KINDKO[ctx.kind] || '붙여 넣은 글'), 1) +
+      cell('검사 범위', CH.n(N.total || N.chars) + '자 · ' + CH.n(N.n) + '문장') + cell('발급형태', N.locked ? '요약(무료 · 일부 문장)' : '상세(전체 문장)') +
+      cell('이용 코드', code ? '<span class="mono">' + code + '</span>' : '없음(무료 검사)') + cell('검사 엔진', esc(engName(N))) +
+      '</dl>';   // 12:43 대표 '휴머나이징 전/후는 제출할 수 없으니 빼기'
+    return '<article class="rep" data-rep="rep" data-rid="' + rid + '" aria-label="AI 작성률 검사 결과">' +
+      '<header class="rep-h rc-h"><div class="rc-top"><div class="rc-id">' + (wm ? '<span class="rc-wm">' + wm + '</span>' : '<b class="rc-wt">카피휴먼</b>') + '<span class="rc-k">AI 패턴 분석</span></div></div>' +
+      '<h3>AI 작성률 검사 결과확인서</h3>' + info + (N.locked ? '' : repTools()) + '</header>' +
       '<div class="rep-v is-' + k + '"><div class="verdict"><span class="pill is-' + k + '">' + ico(BICO[k]) + esc(b.ko) + '</span><h4>' + esc(b.label) + '</h4><ul class="why">' + (b.why || []).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>' +
       '<div><div class="gauge-n"><b data-n="' + N.rate + '" data-suf="%">' + N.rate + '%</b><span>AI 작성률</span></div>' + gauge(N.rate) + '</div></div>' + humGo(N, ctx) +
       '<div class="rep-sec stats-sec"><h4>분석 정보</h4><dl class="rep-stats is-' + k + '">' + stat('AI 작성률', N.rate + '%', 'rate') + stat('전체 문장', CH.n(N.n)) + stat('AI 패턴 문장', CH.n(N.aiN), N.aiN ? 'warn' : '') + stat('AI 점수 85 이상', CH.n(N.lv.hi)) + stat('AI 패턴 구간', N.segN ? N.segAi + ' / ' + N.segN : '-') + '</dl></div>' +
       '<div class="rep-sec"><h4>종합 의견</h4><ol class="opinion">' + N.opinion.map(function (o) { return '<li>' + esc(o) + '</li>'; }).join('') + '</ol></div>' +
       '<div class="rep-sec"><h4>AI 패턴 문장 <span class="cnt">' + (N.locked ? '일부 표시' : '전체 표시') + '</span></h4>' + cutNote + lockNote +
-      '<div class="legend"><span class="l-hi"><i></i>AI 패턴 문장 · 숫자는 AI 점수(0~99), 진할수록 높음</span></div>' +
+      '<div class="legend"><span class="l-hi"><i></i>AI 패턴 문장 · AI 패턴 감지 표시, 진할수록 AI 점수(0~99)가 높음</span></div>' +
       '<div class="doc" tabindex="0">' + docHtml(N.sentences, N.locked ? 'free' : 'full') + '</div></div>' +
-      '<div class="rep-sec"><h4>AI 문체 특성 <span class="cnt">' + N.feat.length + '종</span></h4>' + featHtml(N.feat) + '</div>' +
-      '<div class="rep-sec"><p class="fine">검사 엔진: ' + engineLine(N) + '. AI 작성률은 문장마다 AI 점수를 그 문장의 글자 수만큼 반영한 추정값(판별 모델이 틀릴 수 있는 만큼을 남겨 7~92%)이며 증명이 아닙니다. 다른 검사기의 결과와 다를 수 있고, 같은 글은 언제나 같은 결과가 나옵니다.</p>' + liteNote + '</div>' +
+      '<div class="rep-sec"><h4>AI 생성 패턴 분석 <span class="cnt">' + N.feat.length + '가지</span></h4>' + featHtml(N.feat) + '</div>' +
+      '<div class="rep-sec"><p class="fine">검사 엔진: ' + engineLine(N) + '. AI 작성률은 문장마다 매긴 AI 점수를 문서 전체로 종합한 추정값이며 증명이 아닙니다. 다른 검사기의 결과와 다를 수 있고, 같은 글은 언제나 같은 결과가 나옵니다.</p>' + liteNote + '</div>' +
       '</article>';
   }
   /* 13.34(2026.11.23 21:36 대표 '검사했을때 나오는 화면에서 바로 휴머나이징 시작하기(AI 작성률 낮추기) 버튼 … 소모 토큰도 같이 … 누르면 바로 실행'):
@@ -491,20 +534,25 @@
       try { var r = box.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * .35) window.scrollTo({ top: Math.max(0, r.top + window.scrollY - 80), behavior: 'auto' }); } catch (x2) { /* 그대로 */ }
     });
     function toOut() { var y = outSec.getBoundingClientRect().top + window.scrollY - 80; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
-    function kind() { var r = $('input[name=kind]:checked', box); return r ? r.value : S.kind; }
+    function kind() { if (kindsF && kindsF.hidden) return ''; var r = $('input[name=kind]:checked', box); return r ? r.value : S.kind; }
     function setChip(html) { if (!chip) return; chip.hidden = !html; chip.innerHTML = html || ''; var x = $('button', chip); if (x) x.addEventListener('click', clearFile); }
-    function clearFile() { S.src = null; S.ck = null; S.docName = ''; setChip(''); if (fileIn) fileIn.value = ''; }
+    function clearFile() { S.src = null; S.file = null; S.ck = null; S.docName = ''; setChip(''); if (fileIn) fileIn.value = ''; }
     function saveDraft() { CH.ssset('ch_draft', { text: ta.value.slice(0, PAID_MAX), kind: kind(), at: Date.now(), doc: S.docName }); }
 
     ta.addEventListener('input', count);
     count();
     $$('input[name=kind]', box).forEach(function (r) { r.addEventListener('change', function () { S.kind = r.value; }); });
+    /* 2026.12.02 대표('글 종류는 굳이 있어야 하나? 범용성 있게 쓰는 건데'): 글 종류 칩은 숨김(서버 판정에는 쓰이지 않음, 지우지 않음).
+       붙여 넣은 글의 결과확인서 '문서' 칸은 '붙여 넣은 글' */
+    var kindsF = $('fieldset.kinds', box);
+    if (kindsF) kindsF.hidden = true;
     var smp = $('[data-sample]', box);
     if (smp) smp.addEventListener('click', function () { ta.value = (CFG.samples || {})[kind()] || (CFG.samples || {}).thesis || ''; clearFile(); count(); say(''); ta.focus(); });
 
     /* 이전에 넣어 둔 글(결제하고 돌아온 경우) */
     var dr = CH.ssget('ch_draft');
     if (dr && dr.text && !ta.value && Date.now() - dr.at < 6 * 3600 * 1000) { ta.value = dr.text; count(); S.docName = dr.doc || ''; say('넣어 두었던 글을 다시 불러왔습니다. 이어서 검사하거나 다듬을 수 있습니다.', true); }
+    else setTimeout(function () { if (!ta.value && !S.busy && outSec && outSec.hidden) lastBanner(); }, 0);   // 2026.12.02 지난 결과 한 줄
     /* 주소로 받은 코드(?code=) */
     try {
       var q = new URLSearchParams(location.search), qc = q.get('code') || q.get('pass');
@@ -545,7 +593,7 @@
         }
         if (!TI()) throw new Error('파일을 여는 도구를 불러오지 못했어요. 글을 붙여 넣어 주세요.');
         return TI().read(f).then(function (r) {
-          S.src = r; S.ck = null; S.docName = f.name;
+          S.src = r; S.ck = null; S.docName = f.name; S.file = f;
           ta.value = r.text.length > PAID_MAX ? r.text.slice(0, PAID_MAX) : r.text; count();
           setChip('<div class="file-chip">' + ico('file') + '<b>' + esc(f.name) + '</b><span class="small muted">' + esc(r.kindKo || '') + ' · ' + CH.n(r.chars) + '자</span><button type="button" aria-label="파일 빼기">빼기</button></div>');
           if (r.text.length > PAID_MAX) say('한 번에 ' + CH.n(PAID_MAX) + '자까지 검사합니다. 앞 ' + CH.n(PAID_MAX) + '자를 넣었습니다.', true);
@@ -574,12 +622,13 @@
       }
       if (noSp(t) < 60) { say('60자 이상 넣어 주세요. 문장이 몇 개는 있어야 판정할 수 있습니다.'); ta.focus(); return; }
       if (t.length > PAID_MAX) t = t.slice(0, PAID_MAX);
-      say(''); saveDraft(); S.lastT = t; S.prevAfter = null; S.humRound = 0; busy(true); setStep(2);
+      say(''); saveDraft(); hideLast(); S.lastT = t; S.prevAfter = null; S.humRound = 0; busy(true); setStep(2);
       show(progHtml('AI 작성률 검사 중', 0, 1, '', 'check', t)); if (!opt.stay) toOut();
       var ctx = { kind: kind(), docName: S.docName, text: t };
       freeCheck(t).then(function (N) {
         S.res = N; toneInit(t, N.autoTone);
         show((S.ck && opt.keepCk ? ckHtml(S.ck) : '') + reportHtml(N, ctx) + payHtml(N, t)); bindOut();
+        keepLast('rep', { N: N, h: LITE.hash(t) });   // 2026.12.02 창을 닫아도 지난 결과
         if (S.planAfter != null) { var pa = S.planAfter; S.planAfter = null; S.skipAsk = true; setTimeout(function () { planRun(pa); }, 300); }
         if (window.gtag) try { window.gtag('event', 'ai_check', { rate: N.rate, band: N.band.key, engine: N.engine }); } catch (e) { /* 무시 */ }
       }).catch(function (e) { show('<div class="tool-msg">' + esc((e && e.message) || '검사하지 못했어요. 잠시 뒤 다시 시도해 주세요.') + '</div>'); })
@@ -621,6 +670,7 @@
           var N = merge(rs, true, t); N.total = t.length; N.locked = false;
           S.res = N; toneInit(t, N.autoTone); CH.pass.refresh().then(CH.paintChip);
           show(reportHtml(N, { kind: kind(), docName: S.docName, text: t }) + afterFullHtml(N, t)); bindOut();
+          keepLast('rep', { N: N, h: LITE.hash(t) });
         }).catch(fail).then(function () { busy(false); });
       }, 'full');
     }
@@ -812,6 +862,7 @@
           S.prevAfter = null;
           S.hum = res; setStep(3); CH.pass.refresh().then(CH.paintChip);
           show(humHtml(res)); bindOut();
+          keepLast('hum', { res: res, hs: LITE.hash(res.src || ''), ht: LITE.hash(res.text || '') });
           if (window.gtag) try { window.gtag('event', 'humanize', { chars: t.length }); } catch (e) { /* 무시 */ }
         }).catch(fail).then(function () { busy(false); });
       }, 'hum');
@@ -821,8 +872,9 @@
        · '더 줄이기 · N토큰'(다듬은 글로 바로 한 번 더 휴머나이징, 받는 파일 형식은 처음 올린 파일 그대로) */
     function humAct(res) {
       var more = CH.costParts('pro', chunk(res.text).parts), lb = dlLabel();
-      return '<div class="hz-act"><button class="btn btn-p hz-dl" type="button" data-act="docx" title="' + esc(lb) + '" aria-label="AI 작성률 낮춘 파일 다운로드(' + esc(lb) + ')">' + ico('down') + '<span>AI 작성률 낮춘 파일 다운로드</span></button>' +
-        '<button class="btn btn-g hz-more" type="button" data-act="more" title="다듬은 글로 한 번 더 휴머나이징합니다">' + ico('refresh') + '<span>더 줄이기 · ' + CH.tk(more) + '토큰</span></button></div>';
+      return '<div class="hz-act-w"><div class="hz-act"><button class="btn btn-p hz-dl" type="button" data-act="docx" title="' + esc(lb) + '" aria-label="AI 작성률 낮춘 파일 다운로드(' + esc(lb) + ')">' + ico('down') + '<span>AI 작성률 낮춘 파일 다운로드</span></button>' +
+        '<button class="btn btn-g hz-more" type="button" data-act="more" title="다듬은 글로 한 번 더 휴머나이징합니다">' + ico('refresh') + '<span>더 줄이기 · ' + CH.tk(more) + '토큰</span></button></div>' +
+        '<button class="hz-mail" type="button" data-act="mail" aria-expanded="false">' + ico('mail') + '<span>파일을 메일로도 받기</span></button></div>';   // 2026.12.02
     }
     function moreHum() {
       if (!S.hum || S.busy) return;
@@ -830,10 +882,36 @@
       ta.value = prev.text; count(); S.lastT = prev.text; S.prevAfter = prev.after != null ? prev.after : prev.before;
       saveDraft(); S.skipAsk = true; humanize();
     }
+    /* 2026.12.02 대표('이미 휴머나이징 한 사람에게 상세 결과확인서를 받는 선택권, 받고 싶으면 토큰을 또 내는 것. 메인은 다듬은 파일 다운로드 · 메일'):
+       다듬은 글 화면 수치 · 단추 줄 아래 한 줄. 누르면 다듬은 글 전체를 검사(100자당 0.3토큰)해 이 화면 아래에 상세 결과확인서(PDF 저장 가능) */
+    function humRepOffer(res) {
+      var need = CH.costParts('unit', chunk(res.text).parts);
+      return '<div class="hz-rep" data-noprint><div class="hz-rep-t"><b>다듬은 글의 상세 결과확인서</b><span>모든 문장의 판정이 담긴 결과확인서를 받아 PDF로 저장할 수 있어요.</span></div>' +
+        '<button class="btn btn-g btn-s" type="button" data-act="humrep">' + ico('file') + '<span>상세 결과확인서 받기 · ' + CH.tk(need) + '토큰</span></button></div>';
+    }
+    function humReport() {
+      if (!S.hum || S.busy) return;
+      var res = S.hum, t = res.text, C = chunk(t), need = CH.costParts('unit', C.parts);
+      gate(need, '다듬은 글 상세 결과확인서', function () {
+        busy(true); show(progHtml('상세 결과확인서 만드는 중', 0, C.parts.length, '', 'check', t)); toOut();
+        var doneR = 0;
+        par(C.parts, function (part, i) {
+          return CH.call('am.style', { text: part, mode: 'check', tone: 'auto', pass: CH.pass.code, ci: i }, 120000).then(function (r) { show(progHtml('상세 결과확인서 만드는 중', ++doneR, C.parts.length, '', 'check', t)); return r; });
+        }).then(function (rs) {
+          var N = merge(rs, true, t); N.total = t.length; N.locked = false;
+          N.band = bandOfRate(N.rate, N.aiN);   // 13:31 대표 '20% 미만은 안전(초록)이어야 개선된 결과물': 다듬은 글 결과는 작성률로만 판정
+          S.res = N; res.repDone = true; CH.pass.refresh().then(CH.paintChip);
+          var hu = { before: res.before, after: res.after, first: res.first };
+          show(humHtml(res) + reportHtml(N, { kind: kind(), docName: outName(), src: t, hum: hu })); bindOut();
+          keepLast('rep', { N: N, h: LITE.hash(t), hum: hu });
+          var rp = out.querySelector('article.rep[data-rep="rep"]'); if (rp) setTimeout(function () { rp.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+        }).catch(fail).then(function () { busy(false); });
+      }, 'humrep');
+    }
     function humHtml(res) {
       var down = res.before != null && res.after != null;
-      return '<article class="rep"><header class="rep-h"><div><small>카피휴먼 AI 휴머나이징</small><h3>다듬은 글</h3></div><dl class="rep-meta"><dt>처리일시</dt><dd>' + nowStr() + '</dd><dt>글자 수</dt><dd>' + CH.n(res.text.length) + '자</dd></dl></header>' +
-        '<div class="rep-sec"><div class="hz-top"><div class="hz-stats">' + (down ? '<div class="hz-stat"><span>다듬기 전 AI 작성률</span><b>' + res.before + '%</b></div><div class="hz-stat"><span>다듬은 뒤 AI 작성률</span><b class="down">' + res.after + '%</b></div>' : '') + '<div class="hz-stat"><span>바꾼 곳</span><b>' + CH.n(res.changed) + '</b></div></div>' + humAct(res) + '</div>' +
+      return '<article class="rep" data-rep="hum"><header class="rep-h"><div><small>카피휴먼 AI 휴머나이징</small><h3>다듬은 글</h3></div><dl class="rep-meta"><dt>처리일시</dt><dd>' + nowStr() + '</dd><dt>글자 수</dt><dd>' + CH.n(res.text.length) + '자</dd></dl></header>' +
+        '<div class="rep-sec"><div class="hz-top"><div class="hz-stats">' + (down ? '<div class="hz-stat"><span>다듬기 전 AI 작성률</span><b>' + res.before + '%</b></div><div class="hz-stat"><span>다듬은 뒤 AI 작성률</span><b class="down">' + res.after + '%</b></div>' : '') + '<div class="hz-stat"><span>바꾼 곳</span><b>' + CH.n(res.changed) + '</b></div></div>' + humAct(res) + '</div>' + (res.repDone ? '' : humRepOffer(res)) +
         (res.first != null && res.after != null ? '<p class="fine">더 줄이기 ' + (res.round - 1) + '번째 · 처음 글 AI 작성률 ' + res.first + '% → 지금 ' + res.after + '%</p>' : '') +
         (res.tone ? '<p class="fine">' + esc(res.tone) + '</p>' : '') +
         '<div class="legend"><span class="l-new"><i></i>바뀐 문장</span></div><div class="doc" tabindex="0">' + diffHtml(res.src, res.text) + '</div>' +
@@ -925,6 +1003,9 @@
           else if (a === 'docx') download();
           else if (a === 'more') moreHum();   // 13.34 더 줄이기
           else if (a === 'again') { if (S.hum) { ta.value = S.hum.text; count(); S.ck = null; setChip(''); run(); } }
+          else if (a === 'pdf') printRep(b.closest('.rep'));   // 2026.12.02
+          else if (a === 'humrep') humReport();
+          else if (a === 'mail') mailRep(b.closest('.rep'), b);
         });
       });
       $$('[data-tone]', scope || out).forEach(function (cb) {   // 2.0 말투를 '~다'로 바꿀지(이 글에만, 결제하고 돌아와도 같게)
@@ -943,23 +1024,158 @@
     /* 13.23 다듬은 글 받기: 올린 확장자 그대로. .hwp · .hwpx · .docx 는 원본에서 바뀐 문단만 갈아 끼우고(표 · 그림 · 각주 자리 그대로), .pdf 는 새로 조판, .txt · .md 는 같은 텍스트.
        붙여 넣은 글과 결과확인서에서 꺼낸 글은 새 워드 파일 */
     function outKind() { var s = S.src; if (!s) return 'docx'; return s.doc ? s.kind : /^(pdf|txt|md)$/.test(s.kind) ? s.kind : 'docx'; }
+    function outName() { if (!S.docName) return ''; var base = S.docName.replace(/\.[a-z0-9]+$/i, ''); return base + '_개선본.' + outKind(); }   // 12:43 대표 '원본파일명_개선본, 확장자는 올린 그대로'
     function dlLabel() { var k = outKind(); return S.src && k === S.src.kind ? '원래 형식(.' + k + ')으로 받기' : '워드 파일로 받기'; }
+
+    /* ===== 2026.12.02 대표('결과확인서 PDF 저장 · 결과 파일 메일로 받기 · 창을 닫아도 지난 결과 남기기') =====
+       ① PDF 저장: 그 결과확인서만 따로 떼어 인쇄 창을 엶(대상 'PDF로 저장'). 밝은 화면으로, 단추 · 안내는 빼고, 파일 이름은 카피휴먼_결과확인서_날짜
+       ② 메일로 받기: 결과확인서 머리 바로 아래에 이메일 칸. 다듬은 글이면 같은 형식 파일 + 결과확인서 PDF, 검사 결과면 결과확인서 PDF(서버 am.chmail, 보낸 뒤 저장하지 않음)
+       ③ 지난 결과: 마지막 검사 결과 · 다듬은 글을 이 브라우저(localStorage ch_last, 원본 파일은 IndexedDB ch_keep)에만 3일. 다시 들어오면 글 칸 위에 한 줄 */
+    function stampNow() { var d = new Date(), p = function (x) { return ('0' + x).slice(-2); }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()); }
+    function printRep(art) {
+      if (!art) return;
+      var R = REPS[art.getAttribute('data-rid')];
+      if (R && window.AMCert) { BRAND.logoHtml = wmSvg(); AMCert.print(certData(R), BRAND, { title: '카피휴먼_결과확인서_' + stampNow() }); return; }   // 2026.12.02 새 결과확인서 문서
+      var pb = document.getElementById('chPrint');
+      if (!pb) { pb = document.createElement('div'); pb.id = 'chPrint'; document.body.appendChild(pb); }
+      var c = art.cloneNode(true); c.classList.remove('pop');
+      $$('[data-noprint], .rep-mail, .rep-cta, .hz-act, .acts, .plan-fold, button', c).forEach(function (x) { x.remove(); });
+      $$('[data-n]', c).forEach(function (x) { x.textContent = x.getAttribute('data-n') + (x.getAttribute('data-suf') || ''); });
+      pb.innerHTML = ''; pb.appendChild(c);
+      var foot = document.createElement('p'); foot.className = 'print-foot'; foot.textContent = '카피휴먼(copyhuman.kr) · 운영 성균관컨설팅 · 출력 ' + nowStr(); pb.appendChild(foot);
+      var root = document.documentElement, th = root.getAttribute('data-theme'), title = document.title;
+      root.setAttribute('data-theme', 'light');
+      document.title = '카피휴먼_' + (art.getAttribute('data-rep') === 'hum' ? '다듬은글' : '결과확인서') + '_' + stampNow();
+      document.body.classList.add('ch-printing');
+      var done = function () { window.removeEventListener('afterprint', done); document.body.classList.remove('ch-printing'); pb.innerHTML = ''; if (th) root.setAttribute('data-theme', th); else root.removeAttribute('data-theme'); document.title = title; };
+      window.addEventListener('afterprint', done);
+      setTimeout(function () { try { window.print(); } catch (e) { done(); } }, 60);
+    }
+    function blobB64(b) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).replace(/^data:[^,]*,/, '')); }; fr.onerror = no; fr.readAsDataURL(b); }); }
+    function makeFile() {   // 다운로드와 같은 파일(받기 단추는 예전 download() 그대로)
+      var T = TI(), s = S.src, k = outKind(), base = (S.docName || '카피휴먼').replace(/\.[a-z0-9]+$/i, '');
+      if (!S.hum || !T) return Promise.resolve(null);
+      var cutAt = s && s.text && s.text.length > PAID_MAX ? PAID_MAX : 0, whole = S.hum.text + (cutAt ? s.text.slice(cutAt) : '');
+      if (k === 'txt' || k === 'md') return Promise.resolve({ blob: new Blob([whole.replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), name: base + '_개선본.' + k });
+      if (k === 'pdf' && T.newPdf) return T.newPdf(whole, base).then(function (b) { return { blob: b, name: base + '_개선본.pdf' }; });
+      var p = s && s.doc ? T.exportSame(s, S.hum.text, { cutAt: cutAt }).catch(function () { return null; }) : Promise.resolve(null);
+      return p.then(function (r) { if (r && r.blob) return { blob: r.blob, name: base + '_개선본.' + r.ext }; return T.newDocx(S.hum.text, base).then(function (b) { return { blob: b, name: base + '_개선본.docx' }; }); });
+    }
+    /* 13:2x 메일에 결과확인서 PDF 함께: 이 화면에서 만든 한 장짜리 HTML(AMCert.doc)을 보내면 서버(메일 전용 배포)가 PDF 로 바꿔 붙임(저장하지 않음) */
+    function humRepR() { var best = null; Object.keys(REPS).forEach(function (k) { var R = REPS[k]; if (R && R.ctx && R.ctx.hum && S.hum && R.ctx.src === S.hum.text) best = R; }); return best; }
+    function certDoc(R) { if (!R || !window.AMCert || !AMCert.doc) return ''; try { BRAND.logoHtml = wmSvg(); var D = certData(R); D.madeBy = 'mail'; return AMCert.doc(D, BRAND); } catch (e) { return ''; } }
+    function certName(R) { var b = String((R && R.ctx && R.ctx.docName) || S.docName || '카피휴먼').replace(/\.[a-z0-9]+$/i, '').replace(/_개선본$/, ''); return b + '_AI작성률검사_결과확인서.pdf'; }
+    function repData(N) {   // 서버가 결과확인서 PDF를 만들 재료(글은 보내고 버림)
+      if (!N) return null;
+      return { rate: N.rate, band: N.band && { key: N.band.key, ko: N.band.ko, label: N.band.label, why: N.band.why }, n: N.n, aiN: N.aiN, total: N.total || N.chars, cn: N.cn, opinion: N.opinion, locked: !!N.locked,
+        sentences: (N.sentences || []).map(function (x) { return x.lock ? { lock: 1 } : { t: x.t, p: x.p, ai: x.ai ? 1 : 0, nl: x.nl ? 1 : 0 }; }) };
+    }
+    function mailRep(art, btn) {
+      if (!art) return;
+      var old = $('.rep-mail', art);
+      if (old) { old.remove(); if (btn) btn.setAttribute('aria-expanded', 'false'); return; }
+      if (btn) btn.setAttribute('aria-expanded', 'true');
+      var hum = art.getAttribute('data-rep') === 'hum', m = CH.sget('ch_mail') || '', hasCert = hum && !!humRepR();
+      var pn = document.createElement('div'); pn.className = 'rep-mail'; pn.setAttribute('data-noprint', '');
+      pn.innerHTML = '<form class="rm-f" novalidate><label for="rmTo">결과를 받을 이메일</label>' +
+        '<div class="rm-row"><input id="rmTo" type="email" inputmode="email" autocomplete="email" spellcheck="false" maxlength="120" placeholder="name@example.com" value="' + esc(m) + '"><button class="btn btn-p" type="submit">' + ico('mail') + '<span>보내기</span></button></div>' +
+        '<p class="fine">' + (hum ? '다듬은 파일(' + esc(outKind() === 'docx' && !(S.src && S.src.kind === 'docx') ? '워드' : '올린 형식 그대로') + ')' + (hasCert ? '과 AI 작성률 검사 결과확인서(PDF)를' : '을') + ' 보내 드려요.' : '이 결과확인서를 PDF로 보내 드려요.') + ' 보낸 뒤에는 카피휴먼 서버에 남기지 않아요.</p>' +
+        '<p class="rm-msg" role="status" hidden></p></form>';
+      var anc = (hum && $('.hz-top', art)) || $('.rep-h', art); anc.parentNode.insertBefore(pn, anc.nextSibling);
+      var f = $('form', pn), inp = $('input', pn), msg2 = $('.rm-msg', pn), sb = $('button[type=submit]', pn);
+      try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var to = inp.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { msg2.hidden = false; msg2.className = 'rm-msg err'; msg2.textContent = '이메일 주소를 확인해 주세요.'; inp.focus(); return; }
+        sb.disabled = true; msg2.hidden = false; msg2.className = 'rm-msg'; msg2.textContent = '보내는 중입니다…';
+        CH.sset('ch_mail', to);
+        var pl = { to: to, kind: hum ? 'hum' : 'rep', doc: S.docName || '', pass: CH.pass.code || '', at: nowStr() };
+        var job = hum ? makeFile().then(function (r) {
+          pl.sum = { before: S.hum.before, after: S.hum.after, changed: S.hum.changed, chars: S.hum.text.length };
+          var R = humRepR(), h = R ? certDoc(R) : ''; if (h) pl.cert = { name: certName(R), html: h };
+          if (!r) return pl;
+          return blobB64(r.blob).then(function (b64) { pl.file = { name: r.name, type: r.blob.type || 'application/octet-stream', b64: b64 }; return pl; });
+        }) : Promise.resolve((function () { var R = REPS[art.getAttribute('data-rid')], h = certDoc(R); if (h) pl.cert = { name: certName(R), html: h }; return pl; })());
+        job.then(function (p2) { return CH.call('am.chmail', p2, 120000, CFG.mailApi); }).then(function () {
+          pn.innerHTML = '<p class="rm-ok">' + ico('check') + '<span><b>' + esc(to) + '</b>로 보냈어요. 몇 분 안에 도착해요. 안 보이면 스팸함도 확인해 주세요.</span></p>';
+        }).catch(function (er) {
+          sb.disabled = false; msg2.className = 'rm-msg err';
+          msg2.textContent = (er && er.message && !/^[A-Z_]+$/.test(er.message) ? er.message : '지금은 보내지 못했어요.') + ' PDF 저장 단추로도 받을 수 있어요.';
+        });
+      });
+    }
+    /* ③ 지난 결과(이 브라우저에만 3일) */
+    var KEEP_MS = 3 * 24 * 3600 * 1000;
+    function idb(mode, fn) {
+      return new Promise(function (ok) {
+        try {
+          var rq = indexedDB.open('ch_keep', 1);
+          rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+          rq.onerror = function () { ok(null); };
+          rq.onsuccess = function () { try { var tx = rq.result.transaction('kv', mode), st = tx.objectStore('kv'), r = fn(st); tx.oncomplete = function () { ok(r && 'result' in r ? r.result : null); }; tx.onerror = function () { ok(null); }; } catch (e) { ok(null); } };
+        } catch (e) { ok(null); }
+      });
+    }
+    function lastGet() { try { var L = JSON.parse(CH.sget('ch_last') || 'null'); return L && L.at && Date.now() - L.at < KEEP_MS ? L : null; } catch (e) { return null; } }
+    function keepLast(type, data) {
+      try {
+        var L = lastGet() || {};
+        data.at = Date.now();
+        if (type === 'rep' && L.hum && data.h !== L.hum.hs && data.h !== L.hum.ht) delete L.hum;   // 다른 글을 검사하면 예전 다듬은 글은 빼기
+        if (type === 'hum') delete L.rep;
+        L[type] = data; L.at = data.at; L.doc = S.docName || ''; L.kind = kind();
+        var s = JSON.stringify(L);
+        if (s.length > 3000000) return;   // 아주 긴 글은 남기지 않음
+        CH.sset('ch_last', s);
+        if (type === 'hum') { if (S.file) idb('readwrite', function (st) { return st.put({ name: S.file.name, type: S.file.type, blob: S.file }, 'file'); }); else idb('readwrite', function (st) { return st.delete('file'); }); }
+      } catch (e) { /* 저장 없이 */ }
+    }
+    function hideLast() { var b = $('.ch-last', box); if (b) b.remove(); }
+    function clearLast() { CH.sset('ch_last', ''); idb('readwrite', function (st) { return st.delete('file'); }); }
+    function whenStr(at) { var d = new Date(at), n = new Date(), p = function (x) { return ('0' + x).slice(-2); }, hm = (d.getHours() < 12 ? '오전 ' : '오후 ') + ((d.getHours() % 12) || 12) + ':' + p(d.getMinutes()); return (d.toDateString() === n.toDateString() ? '오늘 ' : (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ') + hm; }
+    function openLast(L) {
+      var hs = L.hum && L.hum.res, rp = L.rep && L.rep.N, html = '';
+      S.docName = L.doc || S.docName;
+      if (hs) { S.hum = hs; S.lastT = hs.text; NOW_AT = L.hum.at; if (rp && L.rep.h === L.hum.ht) hs.repDone = true; html += humHtml(hs); }
+      if (rp) { S.res = rp; NOW_AT = L.rep.at; html += reportHtml(rp, { kind: L.kind, docName: L.doc, hum: L.rep.hum || null }); }
+      NOW_AT = 0;
+      histStart(); setStep(hs ? 3 : 2); show(html); bindOut(); toOut();
+      if (hs && TI()) idb('readonly', function (st) { return st.get('file'); }).then(function (v) {   // 원본 파일이 있으면 같은 형식으로 다시 받기
+        if (!v || !v.blob) return;
+        var fl = new File([v.blob], v.name, { type: v.type || '' });
+        return TI().read(fl).then(function (r) { S.src = r; S.file = fl; });
+      }).catch(function () { /* 워드로 받기 */ });
+    }
+    function lastBanner() {
+      var L = lastGet(); if (!L) { if (CH.sget('ch_last')) clearLast(); return; }
+      var hs = L.hum && L.hum.res, rp = L.rep && L.rep.N;
+      var line = hs && hs.after != null ? '다듬은 글 · AI 작성률 ' + (hs.before != null ? hs.before + '% → ' : '') + hs.after + '%' : rp ? '결과확인서 · AI 작성률 ' + rp.rate + '%' : '';
+      if (!line) return;
+      var bar = document.createElement('div'); bar.className = 'ch-last'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', '지난 결과');
+      bar.innerHTML = '<span class="cl-ico">' + ico('clock') + '</span><div class="cl-t"><b>지난 결과가 남아 있어요</b><span>' + esc(whenStr(L.at)) + (L.doc ? ' · ' + esc(L.doc) : '') + ' · ' + esc(line) + '</span></div>' +
+        '<div class="cl-act"><button class="btn btn-p btn-s" type="button" data-last="open">결과 다시 보기</button><button class="btn btn-t btn-s" type="button" data-last="clear">지우기</button></div>' +
+        '<p class="cl-note">결과는 이 브라우저에만 3일 동안 남고, 서버에는 저장하지 않아요.</p>';
+      var body = $('.tool-body', box) || box; body.appendChild(bar);   // 2026.12.02 11:58 대표 '아래쪽으로 좀 빼, 파일 업로드 화면이 중요': 검사 단추 · 안내 아래
+      $('[data-last=open]', bar).addEventListener('click', function () { bar.remove(); openLast(L); });
+      $('[data-last=clear]', bar).addEventListener('click', function () { bar.remove(); clearLast(); CH.toast('지난 결과를 지웠어요.'); });
+    }
     function download() {
       if (!S.hum || !TI()) return;
       var T = TI(), s = S.src, k = outKind(), base = (S.docName || '카피휴먼').replace(/\.[a-z0-9]+$/i, '');
       var cutAt = s && s.text && s.text.length > PAID_MAX ? PAID_MAX : 0;   // 한 번에 다듬는 글자 수를 넘는 파일은 뒤쪽 원래 글을 이어 붙임
       var whole = S.hum.text + (cutAt ? s.text.slice(cutAt) : '');
       var fail = function () { CH.toast('파일을 만들지 못했어요. 복사해서 붙여 넣어 주세요.'); };
-      if (k === 'txt' || k === 'md') { T.save(new Blob([whole.replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), base + '_휴머나이징.' + k); return; }
+      if (k === 'txt' || k === 'md') { T.save(new Blob([whole.replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), base + '_개선본.' + k); return; }
       if (k === 'pdf' && T.newPdf) {
         CH.toast('PDF를 만드는 중입니다. 글을 새로 조판하므로 그림과 표 배치는 옮기지 못합니다.');
-        T.newPdf(whole, base).then(function (b) { T.save(b, base + '_휴머나이징.pdf'); }).catch(fail);
+        T.newPdf(whole, base).then(function (b) { T.save(b, base + '_개선본.pdf'); }).catch(fail);
         return;
       }
       var p = s && s.doc ? T.exportSame(s, S.hum.text, { cutAt: cutAt }).catch(function () { return null; }) : Promise.resolve(null);
       p.then(function (r) {
-        if (r && r.blob) { T.save(r.blob, base + '_휴머나이징.' + r.ext); if (r.kept) CH.toast('각주나 링크 글이 바뀐 문단 ' + r.kept + '개는 원래 글 그대로 두었어요.'); return; }
-        return T.newDocx(S.hum.text, base).then(function (b) { T.save(b, base + '_휴머나이징.docx'); });
+        if (r && r.blob) { T.save(r.blob, base + '_개선본.' + r.ext); if (r.kept) CH.toast('각주나 링크 글이 바뀐 문단 ' + r.kept + '개는 원래 글 그대로 두었어요.'); return; }
+        return T.newDocx(S.hum.text, base).then(function (b) { T.save(b, base + '_개선본.docx'); });
       }).catch(fail);
     }
 
@@ -968,6 +1184,7 @@
       if (!res || !res.ok || !res.intent) return;
       if (res.intent === 'ckhum' && !S.ck) { var ck = CH.ssget('ch_ck'); if (ck && ck.spans && ck.spans.length) { S.ck = ck; S.docName = (ck.summary && ck.summary.docName) || S.docName; ta.value = ck.text; count(); setStep(2); } }
       S.skipAsk = true;
+      if (res.intent === 'humrep') { var L0 = lastGet(); if (L0 && L0.hum && L0.hum.res) { openLast(L0); setTimeout(humReport, 400); } return; }   // 2026.12.02
       if (res.intent === 'full') fullCheck(); else if (res.intent === 'hum') humanize(); else if (res.intent === 'ckhum' && S.ck) ckHumanize(CH.ssget('ch_cksel'));
       else if (res.intent === 'plan') { var pl = CH.ssget('ch_plan'); if (S.res) planRun(pl ? +pl.target : 0); else { S.skipAsk = false; S.planAfter = pl ? +pl.target : 0; run(); } }
       else S.skipAsk = false;

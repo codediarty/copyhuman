@@ -28,7 +28,9 @@ var CH_STRIKE = true;
       ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
       copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
       down: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M20 21H4"/>', spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
-      refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>', key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/>'
+      refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+      print: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/>',
+      mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/>'
     };
     return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (P[n] || '') + '</svg>';
   };
@@ -79,12 +81,12 @@ var CH_STRIKE = true;
   }
   function bandWord(s) { return s; }   /* 엔진의 판정 말(안전 · 고위험 · 부적합)을 그대로 씀 */
   CH.bandWord = bandWord;
-  CH.call = function (action, data, ms) {
+  CH.call = function (action, data, ms, url) {   // url: 다른 배포(예: 메일 전용 CFG.mailApi)로 보낼 때만
     if (server.state === 'off') return Promise.reject({ code: 'OFF', message: '엔진 서버와 연결되지 않았습니다.' });
     var body = Object.assign({ action: action, _o: CFG.origin || location.hostname, cid: CH.cid() }, data || {});
     var ctl = 'AbortController' in window ? new AbortController() : null;
     var t = ctl ? setTimeout(function () { ctl.abort(); }, ms || 60000) : 0;
-    return fetch(CFG.api, { method: 'POST', body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined, redirect: 'follow' })
+    return fetch(url || CFG.api, { method: 'POST', body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined, redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.code === 'ORIGIN') { server.state = 'off'; server.why = 'origin'; throw { code: 'OFF', message: j.message }; }
