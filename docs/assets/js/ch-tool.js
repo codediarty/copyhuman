@@ -1,7 +1,9 @@
 /* 카피휴먼 검사 도구: ① 글 넣기 → ② AI 작성률 확인(결과확인서) → ③ 휴머나이징
    - 엔진: 카피휴먼 서버(DET · HUM)를 먼저 쓰고, 닿지 않으면 브라우저 안 CH-Lite로 검사합니다.
    - 카피킬러 AI생성검사 결과확인서(PDF)를 올리면 표시된 영역을 그대로 불러와 그 문장만 다듬을 수 있습니다.
-   - 결과의 모든 수치는 엔진이 낸 실제 값입니다. 고정값이나 부풀린 값은 쓰지 않습니다. */
+   - 결과의 모든 수치는 엔진이 낸 실제 값입니다. 고정값이나 부풀린 값은 쓰지 않습니다.
+   - 2026.12.03 오늘 무료 검사 횟수를 다 쓰면(서버 FREE_DAY, 브라우저마다 하루) 토큰 코드가 있는 손님은 토큰으로 바로 상세 결과서,
+     코드가 없으면 충전하고 상세 결과서로 이어 가는 단추를 보여 줌(freeDayHtml). 예전에는 서버 오류 글만 나와 토큰이 있어도 막혔음 */
 (function () {
   'use strict';
   var CH = window.CH, CFG = window.CH_CFG || {}, LITE = window.CHLite, CKP = window.CHCK;
@@ -648,7 +650,10 @@
         keepLast('rep', { N: N, h: LITE.hash(t) });   // 2026.12.02 창을 닫아도 지난 결과
         if (S.planAfter != null) { var pa = S.planAfter; S.planAfter = null; S.skipAsk = true; setTimeout(function () { planRun(pa); }, 300); }
         if (window.gtag) try { window.gtag('event', 'ai_check', { rate: N.rate, band: N.band.key, engine: N.engine }); } catch (e) { /* 무시 */ }
-      }).catch(function (e) { show('<div class="tool-msg">' + esc((e && e.message) || '검사하지 못했어요. 잠시 뒤 다시 시도해 주세요.') + '</div>'); })
+      }).catch(function (e) {
+        if (e && e.code === 'FREE_DAY') { show(freeDayHtml(t)); bindOut(); return; }   // 2026.12.03 무료 횟수를 다 써도 토큰으로 바로 상세 결과서
+        show('<div class="tool-msg">' + esc((e && e.message) || '검사하지 못했어요. 잠시 뒤 다시 시도해 주세요.') + '</div>');
+      })
         .then(function () { busy(false); });
     }
     /* 같은 글은 같은 결과: 서버 결과를 글 해시로 이 브라우저에 남겨 두고, 서버가 늦거나 끊겼을 때 간이 엔진보다 먼저 씀 */
@@ -673,6 +678,15 @@
         keep(key, r);
         return normalize(r, ext);
       }).catch(function (e) { if (e && (e.code === 'OFF' || e.code === 'SLOW')) return fallback(); throw e; });
+    }
+    /* 2026.12.03 오늘 무료 검사를 다 썼을 때: 토큰 코드가 있으면 토큰으로 바로 상세 결과서, 없으면 충전하고 상세 결과서(같은 fullCheck · gate) */
+    function freeDayHtml(t) {
+      var C = chunk(t), need = CH.costParts('unit', C.parts), has = !!CH.pass.code;
+      var m = has ? '무료 검사는 내일 다시 할 수 있어요. 지금은 가지고 계신 토큰으로 상세 결과서(모든 AI 검출 문장 위치와 결과확인서 PDF)를 바로 받을 수 있어요.'
+        : '무료 검사는 내일 다시 할 수 있어요. 토큰을 충전하면 지금 바로 상세 결과서(모든 AI 검출 문장 위치와 결과확인서 PDF)와 휴머나이징으로 이어집니다.';
+      return '<div class="tool-msg info"><b>오늘 무료 검사를 다 썼어요.</b> ' + esc(m) + '</div>' +
+        '<div class="acts" style="margin-top:12px"><button class="btn btn-p btn-s" type="button" data-act="full">' + (has ? '상세 결과서 받기' + (need > 0 ? ' · ' + CH.tk(need) + '토큰' : '') : '토큰 충전하고 상세 결과서 받기') + '</button>' +
+        (has ? '' : '<button class="btn btn-t btn-s" type="button" data-act="code">토큰 코드 넣기</button>') + '</div>';
     }
     /* 전체 결과(토큰) */
     function fullCheck() {
