@@ -1272,3 +1272,78 @@ a.card:hover .more { color: var(--brand); }
 .rep-cta.rc-det .rc-go { min-height: 50px; font-size: 15px; font-weight: 700; }
 .rt-btn.is-busy { opacity: .6; pointer-events: none; }
 @media (max-width: 480px) { .rep-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .rep-stats > div { padding: 10px 11px; border-radius: 12px; align-content: space-between; } .rep-stats dt { font-size: 11.5px; line-height: 1.35; word-break: keep-all; } .rep-stats dd { font-size: 19px; } }   /* 분석 정보가 낮추기 단추 위로 올라가 휴대폰에서 두 줄로 */
+
+/* ===== 2026.12.03 결과서 카드 정돈(대표 10:11 '레이아웃 정돈 · 복잡하고 조잡 · 디자인 개선')
+   - 정보표: 칸 바탕 · 굵은 테두리 대신 가는 줄, 이름은 위 · 값은 아래, 세 칸씩
+   - 판정: 이유 두 줄을 작은 칩으로, 눈금은 세 구간(안전 · 고위험 · 부적합)과 기준을 함께
+   - 상세 분석: 다섯 상자 대신 한 줄 띠(칸 사이 가는 줄)
+   - 할 일 두 줄(AI 작성률 낮추기 · 상세 결과서 받기)을 같은 꼴의 두 칸으로, 단추 폭 · 높이 같게 ===== */
+.rc-h h3 { margin: 12px 0 16px; font-size: 24px; letter-spacing: -.04em; }
+.rc-info { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; border: 0; border-radius: 0; background: none; border-top: 1px solid var(--line2); font-size: 14px; overflow: visible; }
+.rc-info > div { display: grid; grid-template-columns: none; gap: 3px; align-content: start; padding: 12px 0 11px; background: none; border-bottom: 1px solid var(--line); }
+.rc-info > div.w { grid-column: span 2; }
+.rc-info dt { display: block; padding: 0; background: none; font-size: 12px; font-weight: 600; color: var(--mut); letter-spacing: -.01em; }
+.rc-info dd { padding: 0; font-size: 14px; font-weight: 650; letter-spacing: -.02em; color: var(--ink); }
+.rc-info .mono { font-size: 13px; }
+
+.rep-v { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px 48px; padding: 28px 24px 26px; }
+.rep-v .verdict { gap: 10px; align-content: center; }
+.rep-v .verdict h4 { font-size: 21px; line-height: 1.38; }
+.rep-v .why { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.rep-v .why li { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 11px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink2); letter-spacing: -.01em; white-space: nowrap; }
+.rep-v .why li::before { width: 6px; height: 6px; margin: 0; background: var(--mut); }
+.rep-v.is-unfit .why li:first-child::before { background: var(--hi); } .rep-v.is-risk .why li:first-child::before { background: var(--mid); } .rep-v.is-safe .why li:first-child::before { background: var(--ok); }
+.gauge.g3 { gap: 10px; }
+.gauge-n b { font-size: clamp(46px, 5vw, 60px); }
+.g3 .gauge-bar { height: 10px; }
+.g3 .gauge-bar::before, .g3 .gauge-bar::after { top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--line2); }
+.g3 .gauge-bar i::after { right: -9px; width: 18px; height: 18px; margin-top: -9px; border-width: 4px; background: var(--card); }
+.g3 .gauge-bands { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--mut); }
+.g3 .gauge-bands span { display: grid; gap: 2px; padding-left: 0; }
+.g3 .gauge-bands small { font-size: 12px; font-weight: 500; color: var(--mut); letter-spacing: 0; }
+.g3 .gauge-bands .b-ok { width: 20%; } .g3 .gauge-bands .b-mid { width: 20%; } .g3 .gauge-bands .b-hi { flex: 1; display: grid; justify-content: start; }
+.rep-v.is-safe .g3 .gauge-bands .b-ok, .rep-v.is-risk .g3 .gauge-bands .b-mid, .rep-v.is-unfit .g3 .gauge-bands .b-hi { color: var(--ink); }
+.rep-v.is-safe .g3 .b-ok small { color: var(--ok); font-weight: 650; } .rep-v.is-risk .g3 .b-mid small { color: var(--mid); font-weight: 650; } .rep-v.is-unfit .g3 .b-hi small { color: var(--hi); font-weight: 650; }
+
+.stats-sec { gap: 12px; padding: 22px 24px; }
+.stats-sec .rep-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line2); border-radius: 16px; background: var(--bg2); overflow: hidden; }
+.stats-sec .rep-stats > div { gap: 6px; padding: 16px 18px 15px; border: 0; border-radius: 0; background: none; }
+.stats-sec .rep-stats > div + div { border-left: 1px solid var(--line); }
+.stats-sec .rep-stats dt { font-size: 12.5px; }
+.stats-sec .rep-stats dd { font-size: 25px; }
+
+.stats-sec:has(+ .rc-acts) { border-bottom: 0; padding-bottom: 14px; }
+.rc-acts { display: grid; gap: 10px; padding: 0 24px 24px; border-bottom: 1px solid var(--line); }
+.rc-acts .rep-cta { display: flex; flex-wrap: nowrap; align-items: center; gap: 16px; padding: 16px 16px 16px 18px; border: 1px solid var(--line2); border-radius: 16px; background: var(--card); }
+.rc-acts .rep-cta:not(.rc-det) { background: var(--tint); border-color: color-mix(in srgb, var(--brand) 38%, var(--line2)); }
+.rc-acts .rc-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-ink); }
+.rc-acts .rc-det .rc-ic { background: var(--bg3); color: var(--ink2); }
+.rc-acts .rc-ic .ico { width: 21px; height: 21px; stroke-width: 2; }
+.rc-acts .rc-t { flex: 1 1 auto; gap: 3px; }
+.rc-acts .rc-t b, .rc-acts .rep-cta.rc-det .rc-t b { font-size: 16px; line-height: 1.4; }
+.rc-acts .rc-t > span { font-size: 13.5px; line-height: 1.55; }
+.rc-acts .rc-go, .rc-acts .rep-cta.rc-det .rc-go { flex: none; width: 300px; min-height: 52px; padding: 0 18px 0 20px; justify-content: space-between; font-size: 15.5px; font-weight: 750; border-radius: 12px; }
+
+@media (max-width: 760px) {
+  .rc-info { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .rc-info > div.w { grid-column: 1 / -1; }
+  .rep-v { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; gap: 20px; }
+  .rep-v .verdict h4 { font-size: 19px; }
+  .stats-sec { padding: 18px; }
+  .stats-sec .rep-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-sec .rep-stats > div { padding: 13px 14px; }
+  .stats-sec .rep-stats > div:first-child { grid-column: 1 / -1; }
+  .stats-sec .rep-stats > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .stats-sec .rep-stats > div:nth-child(odd):not(:first-child) { border-left: 1px solid var(--line); }
+  .stats-sec .rep-stats dd { font-size: 22px; }
+  .rc-acts { padding: 0 18px 18px; }
+  .stats-sec:has(+ .rc-acts) { padding-bottom: 12px; }
+  .rc-acts .rep-cta { flex-wrap: wrap; padding: 14px; gap: 12px 12px; }
+  .rc-acts .rc-t { flex: 1 1 0; min-width: 0; }
+  .rc-acts .rc-go, .rc-acts .rep-cta.rc-det .rc-go { width: 100%; min-height: 50px; white-space: normal; text-align: left; }
+}
+@media (max-width: 420px) {
+  .rc-info > div { padding: 10px 0 9px; }
+  .rep-v .why li { white-space: normal; padding: 5px 10px; line-height: 1.4; }
+  .g3 .gauge-bands { font-size: 12px; } .g3 .gauge-bands small { font-size: 11px; }
+}

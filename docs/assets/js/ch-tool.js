@@ -82,24 +82,26 @@
   function firm(t) {
     if (typeof t !== 'string') return t;
     if (window.AMCert && AMCert.patText) t = AMCert.patText(t);   // 2026.12.02 12:43 대표: 엔진 특성 이름 → 카피휴먼 AI 생성 패턴 이름
-    return josaFix(t).replace(/AI 의심 문장/g, 'AI 패턴 문장').replace(/AI 검출 문장/g, 'AI 패턴 문장').replace(/의심 문장/g, 'AI 패턴 문장').replace(/검출 문장/g, 'AI 패턴 문장')
-      .replace(/AI 의심 구간/g, 'AI 패턴 구간').replace(/AI 검출 구간/g, 'AI 패턴 구간').replace(/의심 구간/g, 'AI 패턴 구간').replace(/검출 구간/g, 'AI 패턴 구간')
-      .replace(/\(높음 (\d+) · 중간 (\d+) · 낮음 (\d+)\)/g, function (m, a) { return '(AI 점수 85 이상 ' + a + '개)'; }).replace(/높음 · 중간 문장부터/g, 'AI 점수가 높은 문장부터')
-      .replace(/AI 작성 패턴과 비슷한 문장으로 검출되었습니다/g, 'AI 패턴 문장으로 검출되었습니다').replace(/현재 상태로 제출 · 게시하는 것은 권장하지 않습니다\./g, '이 상태로는 제출하지 마세요.');
+    return josaFix(t).replace(/AI 의심 문장|AI 패턴 문장|AI 검출 문장|의심 문장|검출 문장/g, 'AI 검출 문장')   // 2026.12.03 대표 표: AI 패턴 문장 → AI 검출 문장
+      .replace(/AI 의심 구간|AI 패턴 구간|AI 검출 구간|의심 구간|검출 구간/g, 'AI 검출 구간')
+      .replace(/\(높음 (\d+) · 중간 (\d+) · 낮음 (\d+)\)/g, function (m, a) { return '(고위험 문장 ' + a + '개)'; }).replace(/\(AI 점수 85 이상 (\d+)개\)/g, '(고위험 문장 $1개)').replace(/높음 · 중간 문장부터/g, 'AI 점수가 높은 문장부터')
+      .replace(/AI 작성 패턴과 비슷한 문장으로 검출되었습니다/g, 'AI 검출 문장으로 분류되었습니다').replace(/현재 상태로 제출 · 게시하는 것은 권장하지 않습니다\./g, '이 상태로는 제출하지 마세요.');
   }
   function bandOf(b, aiN) {
     var k = (b && b.key) || 'short';
-    var T = { unfit: ['부적합', '부적합 · AI 글로 판정됩니다. 이대로 제출하면 안 됩니다'], risk: ['고위험', '고위험 · AI 패턴 문장이 그대로 남습니다. 제출 전에 고치세요'], safe: ['안전', '안전 · AI 패턴이 발견되지 않았습니다'], caution: ['안전', '안전 · AI처럼 읽히는 표현이 있습니다'], short: ['판단 보류', '판단 보류 · 글이 짧아 판정하지 않았습니다'] }[k] || ['판단 보류', '판단 보류'];
+    var T = { unfit: ['부적합', 'AI 작성률이 기준치를 초과했습니다.'], risk: ['고위험', 'AI 작성률이 고위험 구간에 있습니다.'], safe: ['안전', 'AI 작성률이 안전 기준 이내입니다.'], caution: ['안전', 'AI 작성률이 안전 기준 이내입니다.'], short: ['판단 보류', '판단 보류 · 글이 짧아 판정하지 않았습니다'] }[k] || ['판단 보류', '판단 보류'];   // 2026.12.03 대표 표
     var label = T[1];
-    if ((k === 'safe' || k === 'caution') && aiN > 0) label = '안전 · 그래도 AI 패턴 문장 ' + aiN + '개는 고치세요';
     return { key: k === 'caution' ? 'safe' : k, ko: T[0], label: label, why: ((b && b.why) || []).map(CH.bandWord).map(firm) };
   }
-  /* 결과확인서의 AI작성률을 카피휴먼 판정 기준(부적합 40% 이상 · 고위험 20% 이상 · 안전 20% 미만)으로 읽음 */
-  function bandOfRate(rate, aiN) {
-    var k = rate == null ? 'short' : rate >= 40 ? 'unfit' : rate >= 20 ? 'risk' : 'safe';
-    var why = rate == null ? [] : [k === 'unfit' ? 'AI작성률 ' + rate + '%(부적합 기준 40% 이상)' : k === 'risk' ? 'AI작성률 ' + rate + '%(고위험 기준 20% 이상)' : 'AI작성률 ' + rate + '%(안전 기준 20% 미만)'];
+  /* 2026.12.03 대표('20% 미만은 안전 · 20~39% 고위험 · 40% 이상 부적합', AIMarker 와 같은 기준): 판정은 AI 작성률로만.
+     이유 줄은 '작성률 · 기준' 한 줄과 'AI 검출 구간' 한 줄. 글이 짧아 판단 보류인 것은 그대로 */
+  function bandOfRate(rate, aiN, seg) {
+    var r = rate == null ? null : Math.round(+rate || 0), k = r == null ? 'short' : r >= 40 ? 'unfit' : r >= 20 ? 'risk' : 'safe';
+    var why = r == null ? [] : ['AI 작성률 ' + r + '% · ' + (k === 'unfit' ? '기준치 초과' : k === 'risk' ? '고위험 구간(20~39%)' : '안전 기준(20% 미만) 이내')];
+    if (seg && seg.segN) why.push('AI 검출 구간 ' + (seg.segAi || 0) + '/' + seg.segN);
     return bandOf({ key: k, why: why }, aiN);
   }
+  function rateBand(N, b) { return !b || b.key === 'short' ? b : bandOfRate(N.rate, N.aiN, N); }
   function normalize(r, extra) {
     var a = r.ai || r.aiAfter || {};
     var N = {
@@ -111,16 +113,17 @@
       autoTone: r.autoTone || '', flagChars: a.flagChars != null ? a.flagChars : (a.aiChars || 0), flagRate: a.flagRate != null ? a.flagRate : (a.rate || 0)
     };
     if (N.engine === 'lite') N.locked = true;
+    N.band = rateBand(N, N.band);   // 2026.12.03 작성률로만 판정
     Object.keys(extra || {}).forEach(function (k) { N[k] = extra[k]; });
     return N;
   }
   function opinionOf(M) {
     var o = [], f2 = M.feat.slice(0, 2), top = f2.map(function (f) { return "'" + f.name + "'"; }).join(f2.length > 1 && /[가-힣]$/.test(f2[0].name) && (f2[0].name.charCodeAt(f2[0].name.length - 1) - 0xAC00) % 28 === 0 ? '와 ' : '과 ');   // 2026.12.02 받침 없으면 '와'
-    o.push('검사한 글 ' + CH.n(M.chars) + '자 가운데 AI 패턴 문장은 ' + CH.n(M.flagChars != null ? M.flagChars : M.aiChars) + '자(' + (M.flagRate != null ? M.flagRate : M.rate) + '%)이고, AI 작성률은 ' + M.rate + '%입니다.');   // 12:59 대표 '시크릿은 일일이 말할 필요 없음': 계산식 뺌
+    o.push('검사한 글 ' + CH.n(M.chars) + '자 가운데 AI 검출 문장은 ' + CH.n(M.flagChars != null ? M.flagChars : M.aiChars) + '자(' + (M.flagRate != null ? M.flagRate : M.rate) + '%)이고, AI 작성률은 ' + M.rate + '%입니다.');   // 12:59 대표 '시크릿은 일일이 말할 필요 없음': 계산식 뺌
     o.push(M.segN + '개 구간 가운데 ' + M.segAi + '개 구간에서 AI 패턴이 뚜렷합니다.');
     if (top) o.push('가장 많이 나온 AI 문체 특성은 ' + top + '입니다.');
-    o.push('AI 패턴 문장은 ' + M.aiN + '개(AI 점수 85 이상 ' + M.lv.hi + '개)입니다. AI 점수가 높은 문장부터 고치면 AI 작성률이 가장 크게 내려갑니다.');
-    o.push('다른 검사기에서는 이보다 높게 나올 수 있습니다. AI 패턴 문장이 남아 있으면 제출 전에 고치세요.');
+    o.push('AI 검출 문장은 ' + M.aiN + '개(고위험 문장 ' + M.lv.hi + '개)입니다. AI 점수가 높은 문장부터 고치면 AI 작성률이 가장 크게 내려갑니다.');
+    o.push('다른 검사기에서는 이보다 높게 나올 수 있습니다. AI 검출 문장이 남아 있으면 제출 전에 고치세요.');
     return o;
   }
   function merge(rs, full, src) {
@@ -141,7 +144,7 @@
     M.aiN = M.lv.hi + M.lv.mid + M.lv.low;
     M.rate = M.chars ? Math.round(M.aiChars * 100 / M.chars) : 0; M.flagRate = M.chars ? Math.round(M.flagChars * 100 / M.chars) : 0;
     M.feat = Object.keys(F).map(function (k) { var f = F[k]; f.share = M.segAi ? Math.round(f.segs * 100 / M.segAi) : 0; return f; }).sort(function (a, b) { return (b.segs - a.segs) || (b.n - a.n); });
-    M.band = bandOf(LITE.judge({ chars: M.chars, rate: M.rate, segN: M.segN, segAi: M.segAi, chat: M.chat, hi: M.lv.hi, mid: M.lv.mid }), M.aiN);
+    M.band = rateBand(M, bandOf(LITE.judge({ chars: M.chars, rate: M.rate, segN: M.segN, segAi: M.segAi, chat: M.chat, hi: M.lv.hi, mid: M.lv.mid }), M.aiN));   // 2026.12.03 작성률로만 판정
     M.opinion = opinionOf(M).map(firm);
     if (!full) M.segs = null;
     return M;
@@ -151,7 +154,8 @@
   var BICO = { unfit: 'alert', risk: 'tri', safe: 'check', short: 'alert' };
   function gauge(rate) {
     var w = Math.max(1.5, Math.min(100, rate));
-    return '<div class="gauge" aria-hidden="true"><div class="gauge-bar"><i style="width:' + w + '%"></i></div><div class="gauge-bands"><span class="b-ok">0 안전</span><span class="b-mid">20 고위험</span><span class="b-hi">40 부적합<i>100</i></span></div></div>';
+    return '<div class="gauge g3" aria-hidden="true"><div class="gauge-bar"><i style="width:' + w + '%"></i></div>' +   // 2026.12.03 아래 글을 세 구간 · 기준으로
+      '<div class="gauge-bands"><span class="b-ok">안전<small>20% 미만</small></span><span class="b-mid">고위험<small>20~39%</small></span><span class="b-hi">부적합<small>40% 이상</small></span></div></div>';
   }
   function stat(label, value, cls) { return '<div><dt>' + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : '') + '>' + value + '</dd></div>'; }
   function docHtml(sent, mode) {   // mode: free | full
@@ -210,30 +214,30 @@
     };
   }
   function repTools() {
-    return '<div class="rep-tools" data-noprint><button class="rt-btn" type="button" data-act="pdf">' + ico('down') + '<span>결과확인서 PDF 다운로드</span></button></div>';
+    return '<div class="rep-tools" data-noprint><button class="rt-btn" type="button" data-act="pdf">' + ico('down') + '<span>상세 결과서 다운로드</span></button></div>';
   }
   function reportHtml(N, ctx) {
     ctx = ctx || {};
     var at = NOW_AT || Date.now(), rid = 'r' + (++repSeq), no = repNo(N, '', at), hm = humMemo(ctx.hum), code = codeMask(), wm = wmSvg();
     REPS[rid] = { N: N, ctx: ctx, at: at, no: no };
     var b = N.band, k = b.key;
-    var cutNote = N.cut ? '<div class="lockline">' + ico('lock') + '<span>앞 ' + CH.n(N.checked || FREE_MAX) + '자만 검사했습니다(전체 ' + CH.n(N.total) + '자). 나머지 부분까지 검사하려면 상세 검사 결과를 여세요.</span></div>' : '';
-    var lockNote = N.locked && N.aiN > (N.shown || 0) ? '<div class="lockline">' + ico('lock') + '<span>AI 패턴 문장 <b>' + N.aiN + '개</b> 가운데 가장 뚜렷한 <b>' + (N.shown || 0) + '개</b>만 표시했습니다. 나머지 ' + (N.aiN - (N.shown || 0)) + '개는 상세 검사 결과에서 보입니다.</span></div>' : '';
+    var cutNote = N.cut ? '<div class="lockline">' + ico('lock') + '<span>앞 ' + CH.n(N.checked || FREE_MAX) + '자만 검사했습니다(전체 ' + CH.n(N.total) + '자). 나머지 부분까지 검사하려면 상세 결과서를 받으세요.</span></div>' : '';
+    var lockNote = N.locked && N.aiN > (N.shown || 0) ? '<div class="lockline">' + ico('lock') + '<span>AI 검출 문장 <b>' + N.aiN + '개</b> 가운데 가장 뚜렷한 <b>' + (N.shown || 0) + '개</b>만 표시했습니다. 나머지 ' + (N.aiN - (N.shown || 0)) + '개는 상세 결과서에서 확인할 수 있습니다.</span></div>' : '';
     var liteNote = N.engine === 'lite' ? '<p class="fine">엔진 서버와 연결되지 않아 이 브라우저 안의 간이 엔진으로 검사했습니다. 수치는 간이 엔진 기준이며 서버 엔진 결과와 다를 수 있습니다.</p>' : '';
-    var info = '<dl class="rc-info">' + cell('검사번호', '<span class="mono">' + esc(no) + '</span>') + cell('검사일시', stampOf(at)) +
-      cell('문서명', esc(ctx.docName || KINDKO[ctx.kind] || '붙여 넣은 글'), 1) +
-      cell('검사 범위', CH.n(N.total || N.chars) + '자 · ' + CH.n(N.n) + '문장') + cell('발급형태', N.locked ? '요약(무료 · 일부 문장)' : '상세(전체 문장)') +
-      cell('이용 코드', code ? '<span class="mono">' + code + '</span>' : '없음(무료 검사)') + cell('검사 엔진', esc(engName(N))) +
+    var info = '<dl class="rc-info">' + cell('문서명', esc(ctx.docName || KINDKO[ctx.kind] || '붙여 넣은 글'), 1) +   // 2026.12.03 네 칸씩 두 줄(문서명은 두 칸)
+      cell('검사 분량', CH.n(N.total || N.chars) + '자 · ' + CH.n(N.n) + '문장') + cell('발급 유형', N.locked ? '요약 결과서(무료)' : '상세 결과서') +
+      cell('검사번호', '<span class="mono">' + esc(no) + '</span>') + cell('검사일시', stampOf(at)) + cell('검사 엔진', esc(engName(N))) +
+      cell('이용 코드', code ? '<span class="mono">' + code + '</span>' : '없음(무료 검사)') +
       '</dl>';   // 12:43 대표 '휴머나이징 전/후는 제출할 수 없으니 빼기'
     return '<article class="rep" data-rep="rep" data-rid="' + rid + '" aria-label="AI 작성률 검사 결과">' +
       '<header class="rep-h rc-h"><div class="rc-top"><div class="rc-id">' + (wm ? '<span class="rc-wm">' + wm + '</span>' : '<b class="rc-wt">카피휴먼</b>') + '<span class="rc-k">AI 패턴 분석</span></div></div>' +
-      '<h3>AI 작성률 검사 결과확인서</h3>' + info + (N.locked ? '' : repTools()) + '</header>' +
+      '<h3>AI 작성률 검사 결과서</h3>' + info + (N.locked ? '' : repTools()) + '</header>' +
       '<div class="rep-v is-' + k + '"><div class="verdict"><span class="pill is-' + k + '">' + ico(BICO[k]) + esc(b.ko) + '</span><h4>' + esc(b.label) + '</h4><ul class="why">' + (b.why || []).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>' +
       '<div><div class="gauge-n"><b data-n="' + N.rate + '" data-suf="%">' + N.rate + '%</b><span>AI 작성률</span></div>' + gauge(N.rate) + '</div></div>' +
-      '<div class="rep-sec stats-sec"><h4>분석 정보</h4><dl class="rep-stats is-' + k + '">' + stat('AI 작성률', N.rate + '%', 'rate') + stat('전체 문장', CH.n(N.n)) + stat('AI 패턴 문장', CH.n(N.aiN), N.aiN ? 'warn' : '') + stat('AI 점수 85 이상', CH.n(N.lv.hi)) + stat('AI 패턴 구간', N.segN ? N.segAi + ' / ' + N.segN : '-') + '</dl></div>' + humGo(N, ctx) + detGo(N, ctx) +   // 2026.12.02 18:32 대표: 분석 정보 → AI 작성률 낮추기 → 상세 검사 결과서
+      '<div class="rep-sec stats-sec"><h4>상세 분석</h4><dl class="rep-stats is-' + k + '">' + stat('AI 작성률', N.rate + '%', 'rate') + stat('전체 문장', CH.n(N.n)) + stat('AI 검출 문장', CH.n(N.aiN), N.aiN ? 'warn' : '') + stat('고위험 문장', CH.n(N.lv.hi)) + stat('AI 검출 구간', N.segN ? N.segAi + ' / ' + N.segN : '-') + '</dl></div>' + acts(humGo(N, ctx) + detGo(N, ctx)) +   // 2026.12.02 18:32 대표: 분석 정보 → AI 작성률 낮추기 → 상세 검사 결과서
       '<div class="rep-sec"><h4>종합 의견</h4><ol class="opinion">' + N.opinion.map(function (o) { return '<li>' + esc(o) + '</li>'; }).join('') + '</ol></div>' +
-      '<div class="rep-sec"><h4>AI 패턴 문장 <span class="cnt">' + (N.locked ? '일부 표시' : '전체 표시') + '</span></h4>' + cutNote + lockNote +
-      '<div class="legend"><span class="l-hi"><i></i>AI 패턴 문장 · AI 패턴 감지 표시, 진할수록 AI 점수(0~99)가 높음</span></div>' +
+      '<div class="rep-sec"><h4>AI 검출 문장 <span class="cnt">' + (N.locked ? '일부 표시' : '전체 표시') + '</span></h4>' + cutNote + lockNote +
+      '<div class="legend"><span class="l-hi"><i></i>AI 검출 문장 표시 · 진할수록 AI 점수(0~99)가 높음</span></div>' +
       '<div class="doc" tabindex="0">' + docHtml(N.sentences, N.locked ? 'free' : 'full') + '</div></div>' +
       '<div class="rep-sec"><h4>AI 생성 패턴 분석 <span class="cnt">' + N.feat.length + '가지</span></h4>' + featHtml(N.feat) + '</div>' +
       '<div class="rep-sec"><p class="fine">검사 엔진: ' + engineLine(N) + '. AI 작성률은 문장마다 매긴 AI 점수를 문서 전체로 종합한 추정값이며 증명이 아닙니다. 다른 검사기의 결과와 다를 수 있고, 같은 글은 언제나 같은 결과가 나옵니다.</p>' + liteNote + '</div>' +
@@ -244,20 +248,22 @@
   function humGo(N, ctx) {
     var t = ctx && ctx.text; if (!t) return '';
     var need = CH.costParts('pro', chunk(t).parts), n = (N && N.aiN) || 0, risky = N && N.band && (N.band.key === 'unfit' || N.band.key === 'risk');
-    return '<div class="rep-cta"><div class="rc-t"><b>' + (risky ? 'AI 작성률 ' + N.rate + '%, 지금 바로 낮출 수 있습니다' : '더 낮추고 싶다면 바로 다듬을 수 있습니다') + '</b>' +
-      '<span>' + (n ? 'AI 패턴 문장 ' + CH.n(n) + '개를 포함해 ' : '') + '글 전체를 사람 말투로 다듬고, 같은 기준으로 다시 재서 전후 AI 작성률을 보여 드립니다. 뜻 · 숫자 · 인용은 그대로.</span>' +
+    return '<div class="rep-cta"><span class="rc-ic">' + icoDown() + '</span><div class="rc-t"><b>' + (risky ? 'AI 작성률 ' + N.rate + '%, 지금 바로 낮추세요.' : 'AI 작성률 ' + N.rate + '%, 더 낮출 수 있습니다.') + '</b>' +   // 2026.12.03 대표 표
+      '<span>원문의 의미를 유지하며 AI 작성률을 낮춥니다.</span>' +
       (CH.pass.code ? '' : '<small class="rc-safe">' + ico('lock') + '<span><b>성균관컨설팅 안전결제</b> · 회원가입 없이 · 카드 · 토스페이 · 계좌이체</span></small>') + '</div>' +   // 13.44(2026.11.26 대표 '운영사 · 안전결제는 적절한 위치에, 조잡하지 않게'): 토큰 코드가 없을 때 한 줄
-      '<button class="btn btn-p rc-go" type="button" data-act="hum"><span>휴머나이징 시작하기(AI 작성률 낮추기) · ' + CH.tk(need) + '토큰</span>' + ico('arrow') + '</button></div>';
+      '<button class="btn btn-p rc-go" type="button" data-act="hum"><span>AI 작성률 낮추기 · ' + CH.tk(need) + '토큰</span>' + ico('arrow') + '</button></div>';
   }
   /* 2026.12.02 18:32 대표('상세내역서 만들었으니 토큰도 쓰게끔 CTA … 분석 정보를 위로 올리고 그 아래 AI 작성률 낮추기 그리고 그 밑에'):
      무료(요약) 결과에만 한 줄. 누르면 '전체 결과'(fullCheck, 아래 결제 칸의 전체 결과와 같은 값)와 같은 일 → 상세 결과확인서가 열리고 PDF 가 저절로 내려받아짐 */
   function detGo(N, ctx) {
     var t = ctx && ctx.text; if (!t || !N || !N.locked) return '';
     var need = CH.costParts('unit', chunk(t).parts), n = N.aiN || 0;
-    return '<div class="rep-cta rc-det"><div class="rc-t"><b>상세 검사 결과서 PDF 다운로드</b>' +
-      '<span>' + (n ? 'AI 패턴으로 검출된 ' + CH.n(n) + '개 문장의 세부 분석 결과를 확인하세요.' : '문장별 AI 점수와 검출 위치까지 세부 분석 결과를 확인하세요.') + '</span></div>' +
-      '<button class="btn btn-g rc-go" type="button" data-act="full"><span>상세 검사 결과 열람하기' + (need > 0 ? ' · ' + CH.tk(need) + '토큰' : '') + '</span>' + ico('arrow') + '</button></div>';
+    return '<div class="rep-cta rc-det"><span class="rc-ic">' + ico('file') + '</span><div class="rc-t"><b>AI 작성률 상세 결과서</b>' +   // 2026.12.03 대표 표
+      '<span>' + (n ? 'AI 검출 문장 ' + CH.n(n) + '개 상세 분석' : '문장별 AI 점수 · 검출 위치 상세 분석') + '</span></div>' +
+      '<button class="btn btn-g rc-go" type="button" data-act="full"><span>상세 결과서 받기' + (need > 0 ? ' · ' + CH.tk(need) + '토큰' : '') + '</span>' + ico('arrow') + '</button></div>';
   }
+  function acts(h) { return h ? '<div class="rc-acts" data-noprint>' + h + '</div>' : ''; }   // 2026.12.03 낮추기 · 상세 결과서 두 줄을 한 칸에
+  function icoDown() { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg>'; }   // 작성률이 내려가는 선
   /* 목표별 다듬기 계획(붙여 넣은 글): 검출 글자 가운데 얼마나 고쳐야 목표 아래로 내려가는지
      need = 전체 글자 × (지금 AI 작성률 − 목표) × 여유(1.25, 보수적으로), 검출 글자를 넘지 않음. 예상 수치는 고친 문장이 다시 잡히지 않을 때의 산술값 */
   function hourStr(h) { var m = Math.round(h * 2) / 2; if (m < 1) return '약 30분'; return '약 ' + Math.floor(m) + '시간' + (m % 1 ? ' 30분' : ''); }
@@ -453,7 +459,7 @@
     hum: ['AI 문체로 읽히는 표현 찾기', '같은 뜻의 사람 말투로 바꾸기', '숫자 · 이름 · 인용 · 말투가 그대로인지 확인'],
     load: ['문장별 분석 결과 확인 완료', 'AI 패턴 검출 데이터 확인 완료', '문장별 AI 작성률 및 판정 결과 불러오는 중']   // 2026.12.02 18:32 대표 표: 상세 결과는 이미 준비된 검사 결과를 불러오는 모습으로
   };
-  var LOAD_T = '상세 검사 결과 불러오는 중', LOAD_NOTE = '기존 검사 결과를 기반으로 문장별 상세 분석 정보를 제공합니다.';
+  var LOAD_T = '상세 결과서 불러오는 중', LOAD_NOTE = '기존 검사 결과를 기반으로 문장별 상세 분석 정보를 제공합니다.';
   var HUM_T = 'AI 작성률을 낮추는 중입니다', TECH_NOTE = '원문의 의미를 최대한 보존하면서 AI 작성 패턴을 선별적으로 제거하는 독자적인 휴머나이징 기술을 적용합니다.';   // 2026.11.24 20:11 대표 문구
   function progHtml(label, i, n, note, kind, src) {
     var pct = n ? Math.round(i / n * 100) : 0, steps = STEPS[kind || 'check'], el = Date.now() - (progHtml.t0 || Date.now());
@@ -672,7 +678,7 @@
     function fullCheck() {
       var t = S.lastT || canon(ta.value); if (!t) return;
       var C = chunk(t), need = CH.costParts('unit', C.parts);
-      gate(need, '상세 검사 결과', function () {   // 2026.12.02 18:32 충전 창 이름도 '상세 검사 결과'
+      gate(need, '상세 결과서', function () {   // 2026.12.02 18:32 충전 창 이름도 '상세 검사 결과'
         busy(true); show(progHtml(LOAD_T, 0, C.parts.length, LOAD_NOTE, 'load', t)); toOut();
         var doneF = 0;   // 2026.11.22 동시에 보내도 진행 표시는 끝난 조각 수
         par(C.parts, function (part, i) {
@@ -898,20 +904,20 @@
        다듬은 글 화면 수치 · 단추 줄 아래 한 줄. 누르면 다듬은 글 전체를 검사(100자당 0.3토큰)해 이 화면 아래에 상세 결과확인서(PDF 저장 가능) */
     function humRepOffer(res) {
       var need = CH.costParts('unit', chunk(res.text).parts);
-      return '<div class="hz-rep" data-noprint><div class="hz-rep-t"><b>다듬은 글의 상세 결과확인서</b><span>모든 문장의 판정이 담긴 결과확인서를 PDF로 바로 내려받을 수 있어요.</span></div>' +
-        '<button class="btn btn-g btn-s" type="button" data-act="humrep">' + ico('file') + '<span>상세 결과확인서 받기 · ' + CH.tk(need) + '토큰</span></button></div>';
+      return '<div class="hz-rep" data-noprint><div class="hz-rep-t"><b>다듬은 글의 상세 결과서</b><span>모든 문장의 판정이 담긴 결과서를 PDF로 바로 내려받을 수 있어요.</span></div>' +
+        '<button class="btn btn-g btn-s" type="button" data-act="humrep">' + ico('file') + '<span>상세 결과서 받기 · ' + CH.tk(need) + '토큰</span></button></div>';
     }
     function humReport() {
       if (!S.hum || S.busy) return;
       var res = S.hum, t = res.text, C = chunk(t), need = CH.costParts('unit', C.parts);
-      gate(need, '다듬은 글 상세 결과확인서', function () {
+      gate(need, '다듬은 글 상세 결과서', function () {
         busy(true); show(progHtml(LOAD_T, 0, C.parts.length, LOAD_NOTE, 'load', t)); toOut();
         var doneR = 0;
         par(C.parts, function (part, i) {
           return CH.call('am.style', { text: part, mode: 'check', tone: 'auto', pass: CH.pass.code, ci: i }, 120000).then(function (r) { show(progHtml(LOAD_T, ++doneR, C.parts.length, LOAD_NOTE, 'load', t)); return r; });
         }).then(function (rs) {
           var N = merge(rs, true, t); N.total = t.length; N.locked = false;
-          N.band = bandOfRate(N.rate, N.aiN);   // 13:31 대표 '20% 미만은 안전(초록)이어야 개선된 결과물': 다듬은 글 결과는 작성률로만 판정
+          N.band = bandOfRate(N.rate, N.aiN, N);   // 13:31 대표 '20% 미만은 안전(초록)이어야 개선된 결과물': 다듬은 글 결과는 작성률로만 판정
           S.res = N; res.repDone = true; CH.pass.refresh().then(CH.paintChip);
           var hu = { before: res.before, after: res.after, first: res.first };
           show(humHtml(res) + reportHtml(N, { kind: kind(), docName: outName(), src: t, hum: hu })); bindOut();
@@ -1096,14 +1102,14 @@
       var html = CH.pass.code && CFG.mailApi ? certDoc(R, 'dl') : '';
       if (!html) { if (!auto) printRep(art); return Promise.resolve(false); }
       if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
-      CH.toast(auto ? '상세 검사 결과서 PDF를 준비하고 있어요. 잠시 뒤 저절로 내려받아집니다.' : '결과확인서 PDF를 만드는 중이에요.');
+      CH.toast(auto ? '상세 결과서 PDF를 준비하고 있어요. 잠시 뒤 저절로 내려받아집니다.' : '상세 결과서 PDF를 만드는 중이에요.');
       return CH.call('am.chpdf', { pass: CH.pass.code, cert: { name: name, html: html } }, 120000, CFG.mailApi).then(function (r) {
         if (!r || !r.b64) throw r || {};
         PDFS[rid] = b64Blob(r.b64, 'application/pdf'); saveBlob(PDFS[rid], name);
-        CH.toast('결과확인서 PDF를 내려받았어요. 다운로드 폴더를 확인해 주세요.');
+        CH.toast('상세 결과서 PDF를 내려받았어요. 다운로드 폴더를 확인해 주세요.');
         return true;
       }).catch(function () {
-        if (!auto) printRep(art); else CH.toast('PDF를 바로 내려받지 못했어요. 결과확인서 위의 \'결과확인서 PDF 다운로드\' 단추를 눌러 주세요.');
+        if (!auto) printRep(art); else CH.toast('PDF를 바로 내려받지 못했어요. 결과서 위의 \'상세 결과서 다운로드\' 단추를 눌러 주세요.');
         return false;
       }).then(function (ok) { if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); } return ok; });
     }
@@ -1194,7 +1200,7 @@
     function lastBanner() {
       var L = lastGet(); if (!L) { if (CH.sget('ch_last')) clearLast(); return; }
       var hs = L.hum && L.hum.res, rp = L.rep && L.rep.N;
-      var line = hs && hs.after != null ? '다듬은 글 · AI 작성률 ' + (hs.before != null ? hs.before + '% → ' : '') + hs.after + '%' : rp ? '결과확인서 · AI 작성률 ' + rp.rate + '%' : '';
+      var line = hs && hs.after != null ? '다듬은 글 · AI 작성률 ' + (hs.before != null ? hs.before + '% → ' : '') + hs.after + '%' : rp ? '결과서 · AI 작성률 ' + rp.rate + '%' : '';
       if (!line) return;
       var bar = document.createElement('div'); bar.className = 'ch-last'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', '지난 결과');
       bar.innerHTML = '<span class="cl-ico">' + ico('clock') + '</span><div class="cl-t"><b>지난 결과가 남아 있어요</b><span>' + esc(whenStr(L.at)) + (L.doc ? ' · ' + esc(L.doc) : '') + ' · ' + esc(line) + '</span></div>' +
