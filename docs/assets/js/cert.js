@@ -23,7 +23,7 @@
    사용: AMCert.print(데이터, 브랜드) · AMCert.doc(데이터, 브랜드)(메일 첨부 PDF 로 바꿀 한 장짜리 HTML) · AMCert.fp(글) → SHA-256 */
 (function () {
   'use strict';
-  if (window.AMCert && window.AMCert.v >= '1.4') return;
+  if (window.AMCert && window.AMCert.v >= '1.5') return;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(x) { return Number(x || 0).toLocaleString('ko-KR'); }
@@ -199,6 +199,8 @@
       '.amc-lg i.amc-s1{background:' + hl + '}',
       '.amc-tx{padding:12px 14px 6px;border-top:1.1px solid #111827;border-bottom:.8px solid #9ca3af;background:rgba(255,255,255,.92)}',
       '.amc-tx p{margin:0 0 7px;font-size:9.4pt;line-height:1.95;text-align:justify}',
+      '.amc-tx p.amc-tb{margin:1px 0 9px;font-size:8.2pt;line-height:1.85;color:#4b5563;text-align:left}',   /* 1.5 표 칸 묶음 */
+      '.amc-tb .amc-c{display:inline-block;margin:0 12px 0 0;padding:0 0 0 8px;border-left:.8px solid #d1d5db;white-space:nowrap}',
       '.amc-s{padding:1px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}',
       '.amc-s{background:' + hl + '}',
       '.amc-nb{white-space:nowrap}',
@@ -236,20 +238,40 @@
     return '<div class="amc-logo"><b>' + esc(B.ko) + '</b>' + (B.en ? '<small>' + esc(B.en) + '</small>' : '') + '</div>';
   }
   function lvOf(s) { var g = +s.g || 0; return g >= 3 ? 'hi' : g === 2 ? 'mid' : g === 1 ? 'low' : (+s.p || 0) >= 85 ? 'hi' : (+s.p || 0) >= 65 ? 'mid' : 'low'; }
+  function sHtml(s) {   // 문장 한 개(AI 패턴 문장은 바탕 + 꼬리표)
+    if (!s.ai) return esc(s.t);
+    var raw = String(s.t || ''), k = raw.lastIndexOf(' '), tail = k >= 0 ? raw.slice(k + 1) : raw;   // 꼬리표가 혼자 다음 줄로 넘어가지 않게 마지막 낱말과 묶음
+    if (tail.length > 14) { k = raw.length - 6; tail = raw.slice(k); } else k = raw.length - tail.length;
+    var head = raw.slice(0, k);
+    return (head ? '<span class="amc-s">' + esc(head) + '</span>' : '') + '<span class="amc-nb"><span class="amc-s">' + esc(tail) + '</span><span class="amc-tag">AI 패턴 감지</span></span>';
+  }
+  /* 1.5(2026.12.03 대표 '세로로 쭉 이상하게 나오는 것들 … 다른 파일들도 안 나오게'): 한글 · 워드 표는 칸마다 한 문단으로 들어와
+     '0.032***' · '(3.57)' · 'MARKET' 같은 짧은 문단이 한 줄씩 세로로 길게 늘어섰음 → 짧은 문단(30자 이하, 문장 끝맺음 없음)이
+     4개 이상 이어지면 한 덩어리(표 칸 묶음)로 가로로 이어 보임. 글은 그대로이고 보이는 모양만 바뀜 */
+  function fragP(p) {
+    if (p.items.length > 2) return false;
+    var t = p.items.map(function (s) { return String(s.t || ''); }).join(' ').replace(/\s+/g, ' ').trim();
+    return t.length > 0 && t.length <= 30 && !/[가-힣][다요죠까][.!?]?["'”’)\]]*$/.test(t);
+  }
   function docHtml(list) {   // 1.4: 한 가지 바탕색 + 문장 뒤 'AI 패턴 감지' 꼬리표(대표 17:59 '하나로' · 18:10 'AI 패턴 감지라고 적혀 있는 게 전문성이 느껴짐')
-    var out = [], cur = null, buf = [];
-    function flush() { if (buf.length) out.push('<p>' + buf.join(' ') + '</p>'); buf = []; }
+    var paras = [], cur = null;
     (list || []).forEach(function (s) {
       if (s.lock) return;
-      if (s.para !== cur) { flush(); cur = s.para; }
-      var t = esc(s.t);
-      if (!s.ai) { buf.push(t); return; }
-      var raw = String(s.t || ''), k = raw.lastIndexOf(' '), tail = k >= 0 ? raw.slice(k + 1) : raw;   // 꼬리표가 혼자 다음 줄로 넘어가지 않게 마지막 낱말과 묶음
-      if (tail.length > 14) { k = raw.length - 6; tail = raw.slice(k); } else k = raw.length - tail.length;
-      var head = raw.slice(0, k);
-      buf.push((head ? '<span class="amc-s">' + esc(head) + '</span>' : '') + '<span class="amc-nb"><span class="amc-s">' + esc(tail) + '</span><span class="amc-tag">AI 패턴 감지</span></span>');
+      if (!cur || s.para !== cur.para) { cur = { para: s.para, items: [] }; paras.push(cur); }
+      cur.items.push(s);
     });
-    flush();
+    var out = [], i = 0;
+    while (i < paras.length) {
+      var j = i;
+      while (j < paras.length && fragP(paras[j])) j++;
+      if (j - i >= 4) {
+        out.push('<p class="amc-tb">' + paras.slice(i, j).map(function (p) { return '<span class="amc-c">' + p.items.map(sHtml).join(' ') + '</span>'; }).join(' ') + '</p>');
+        i = j; continue;
+      }
+      if (j === i) j = i + 1;
+      for (var k = i; k < j; k++) out.push('<p>' + paras[k].items.map(sHtml).join(' ') + '</p>');
+      i = j;
+    }
     return out.join('');
   }
   function patRows(feat, soft) {   // 06 AI 생성 패턴 분석 줄(같은 패턴은 합침). soft: 문서가 안전이면 패턴 수준도 보통까지만
@@ -450,5 +472,5 @@
     return done;
   }
 
-  window.AMCert = { v: '1.4', html: html, doc: doc, print: print, fp: fp, stamp: stamp, mask: mask, makeNo: makeNo, pat: pat, patText: patText, neutral: neutral, css: function (B) { ensureCss(B); }, cssText: css };
+  window.AMCert = { v: '1.5', html: html, doc: doc, print: print, fp: fp, stamp: stamp, mask: mask, makeNo: makeNo, pat: pat, patText: patText, neutral: neutral, css: function (B) { ensureCss(B); }, cssText: css };
 })();
