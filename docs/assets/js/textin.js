@@ -331,8 +331,31 @@
     var v = (it.width / fs - nH * a) / nS;
     return v > 0.1 && v < 1.5 ? v : null;
   }   // 문서 전체: 한글 한 글자 너비(글꼴마다, 늘어나지 않은 값) · 한글 쪽 빈칸 너비(em)
+  function pdfOrder(items) {   // 2026.12.04 같은 높이에 이어 나온 조각의 앞뒤가 뒤섞인 줄(윈도 'PDF로 인쇄'는 한글을 먼저 찍고 문장 부호 · 영문을 나중에 찍음)은 그 줄만 왼쪽부터 다시 늘어놓음
+    var out = [], grp = [], gy = 0;
+    var flush = function () {
+      if (grp.length > 1) {
+        var lo = Infinity, hi = -Infinity, back = false;
+        grp.forEach(function (g) { if (!g.s) return; if (g.x < hi - g.fs * 0.5 && g.x > lo - g.fs * 0.5) back = true; lo = Math.min(lo, g.x); hi = Math.max(hi, g.x + g.w); });
+        if (back) grp.sort(function (a, b) { return a.x - b.x || a.i - b.i; });
+      }
+      for (var k = 0; k < grp.length; k++) out.push(grp[k].it);
+      grp = [];
+    };
+    items.forEach(function (it, i) {
+      if (!it || typeof it.str !== 'string') return;
+      var tr = it.transform || [1, 0, 0, 1, 0, 0], fs = fsOf(it);
+      if (it.hasEOL || !it.str) { flush(); out.push(it); return; }   // pdf.js 가 알려 준 줄 끝은 그대로
+      if (grp.length && Math.abs(tr[5] - gy) > fs * 0.5) flush();   // 줄 나누기(pdfLines)와 같은 기준
+      if (!grp.length) gy = tr[5];
+      grp.push({ it: it, x: tr[4], w: it.width || 0, fs: fs, s: !!it.str.trim(), i: i });
+    });
+    flush();
+    return out;
+  }
   function pdfLines(items, F) {   // 글 조각 → 줄(같은 높이끼리). 줄마다 왼쪽 · 오른쪽 위치, 글자 크기, 넓은 틈(표 칸 · 탭) 수
     F = F || pdfFont();
+    items = pdfOrder(items);
     items.forEach(function (it) {   // 한글만 든 조각으로 한글 한 글자 너비. 양쪽 정렬로 늘어난 줄도 있으니 아래쪽 10%를 제 너비로
       var s = it && it.str;
       if (typeof s !== 'string' || !(it.width > 0) || !/^[가-힣]{2,}$/.test(s)) return;
@@ -374,12 +397,17 @@
       if (!it || typeof it.str !== 'string') return;
       var tr = it.transform || [1, 0, 0, 1, 0, 0], x = tr[4], y = tr[5], fs = fsOf(it), s = it.str, w = it.width || s.length * fs * 0.5;
       if (!s && !it.hasEOL) return;
-      if (cur && (Math.abs(y - cur.y) > fs * 0.5 || x < cur.x1 - fs * 4)) close();
-      if (!cur) cur = { t: '', x0: x, x1: x, y: y, fs: fs, ec: [], sp: [], gp: [], tab: 0 };
+      var blank = !!s && !s.trim();   // 빈칸 조각은 줄을 나누지 않음(너비가 엉터리인 문서가 있음)
+      if (cur && (Math.abs(y - cur.y) > fs * 0.5 || (!blank && x < cur.x1 - fs * 4))) close();
+      if (!cur) cur = { t: '', x0: x, x1: x, gx: x, y: y, fs: fs, ec: [], sp: [], gp: [], tab: 0 };   // gx: 마지막 글자의 오른쪽 끝(빈칸 조각은 빼고)
       if (s) {
-        if (!s.trim()) { if (cur.t) pend = { w: Math.max(w, x - cur.x1 + w) }; cur.x1 = Math.max(cur.x1, x + w); }
+        if (blank) {   // 2026.12.04 한컴(한글) · ezPDF(RISS 학위논문) PDF는 빈칸 조각 너비가 실제보다 훨씬 크게(4~7em) 나옴 → 줄 끝을 늘리지 않고 다음 글자 자리로 틈을 잼
+          if (cur.t && !(pend && pend.sx != null)) pend = { w: Math.max(w, x - cur.x1 + w), sx: x, sw: w, gx: cur.gx };
+          if (w <= fs * 1.2) cur.x1 = Math.max(cur.x1, x + w);
+        }
         else {
-          var gap = x - cur.x1, lead = /^\s/.test(s), an = F.an[it.fontName];
+          if (pend && pend.sx != null && x < pend.sx + pend.sw - fs * 0.5) pend.w = Math.max(0, x - pend.gx);   // 다음 글자가 빈칸 조각 안쪽에서 시작함(너비가 엉터리): 앞 글자 끝에서 잰 실제 틈으로
+          var gap = x - cur.gx, lead = /^\s/.test(s), an = F.an[it.fontName];
           if (an && it.width > 0 && /^[가-힣]+$/.test(s)) cur.ec.push(it.width / s.length / fs - an);
           var v = itemSp(F, it, fs); if (v != null) cur.sp.push(v);
           if (cur.t && !pend && !lead && !/\s$/.test(cur.t) && gap > fs * 0.15) pend = { w: gap };
@@ -387,7 +415,7 @@
           if (cur.t) push(s);
           else { cur.t = s.replace(/^\s+/, ''); cur.x0 = x; cur.y = y; }   // 줄 앞 빈칸 조각은 왼쪽 끝으로 치지 않음(들여쓰기를 빈칸으로 한 글)
           if (/\s$/.test(cur.t)) { cur.t = cur.t.replace(/\s+$/, ''); pend = { w: fs * 0.3, real: true }; }
-          cur.x1 = Math.max(cur.x1, x + w); cur.fs = Math.max(cur.fs, fs);
+          cur.x1 = Math.max(cur.x1, x + w); cur.gx = Math.max(cur.gx, x + w); cur.fs = Math.max(cur.fs, fs);
         }
       }
       if (it.hasEOL) close();
@@ -1162,5 +1190,5 @@
     setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
   }
 
-  G.AMTextIn = { ACCEPT: ACCEPT, canon: canon, read: read, exportSame: exportSame, newDocx: newDocx, newPdf: newPdf, save: save, sim: sim, _t: { sniff: sniff, decodeText: decodeText, cfb: cfb, hwpParas: hwpParas, pdfLines: pdfLines, pdfParas: pdfParas, align: align, plan: plan, sim: sim, docxToks: docxToks, hwpxToks: hwpxToks, rewritePara: rewritePara, buildPdf: buildPdf, cfbWrite: cfbWrite, hwpNewUnits: hwpNewUnits, hwpEditPara: hwpEditPara, hwpExport: hwpExport, wdiff: wdiff } };
+  G.AMTextIn = { ACCEPT: ACCEPT, canon: canon, read: read, exportSame: exportSame, newDocx: newDocx, newPdf: newPdf, save: save, sim: sim, _t: { sniff: sniff, decodeText: decodeText, cfb: cfb, hwpParas: hwpParas, pdfOrder: pdfOrder, pdfLines: pdfLines, pdfParas: pdfParas, align: align, plan: plan, sim: sim, docxToks: docxToks, hwpxToks: hwpxToks, rewritePara: rewritePara, buildPdf: buildPdf, cfbWrite: cfbWrite, hwpNewUnits: hwpNewUnits, hwpEditPara: hwpEditPara, hwpExport: hwpExport, wdiff: wdiff } };
 })(window);
