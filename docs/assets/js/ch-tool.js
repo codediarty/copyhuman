@@ -516,6 +516,7 @@
     var steps = $$('.tool-steps li', box), outSec = document.getElementById(box.getAttribute('data-out') || 'out'), out = outSec ? $('[data-out-in]', outSec) : null;
     var S = { src: null, ck: null, res: null, busy: false, kind: box.getAttribute('data-kind') || 'thesis', docName: '', lastT: '' };
     if (!ta || !out) return;
+    CH.docText = function () { return S.lastT || ta.value || ''; };   // 2026.12.04 영어 1.0: 지금 다루는 글 전체(CH.call 이 en:1 을 보낼지 봄)
     TI() && fileIn && fileIn.setAttribute('accept', TI().ACCEPT + ',.pdf');
 
     function setStep(n) { steps.forEach(function (li, i) { li.classList.toggle('on', i === n - 1); li.classList.toggle('done', i < n - 1); }); }

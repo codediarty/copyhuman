@@ -81,9 +81,11 @@ var CH_STRIKE = true;
   }
   function bandWord(s) { return s; }   /* 엔진의 판정 말(안전 · 고위험 · 부적합)을 그대로 씀 */
   CH.bandWord = bandWord;
+  function enAll(s) { s = String(s || ''); var la = (s.match(/[A-Za-z]/g) || []).length, hg = (s.match(/[\uAC00-\uD7A3\u3131-\u318E]/g) || []).length; return la >= 80 && hg <= Math.max(5, la * 0.01); }   // 2026.12.04 영어 1.0: 글 전체가 영어인지(영문 80자 이상 · 한글이 거의 없음)
   CH.call = function (action, data, ms, url) {   // url: 다른 배포(예: 메일 전용 CFG.mailApi)로 보낼 때만
     if (server.state === 'off') return Promise.reject({ code: 'OFF', message: '엔진 서버와 연결되지 않았습니다.' });
     var body = Object.assign({ action: action, _o: CFG.origin || location.hostname, cid: CH.cid() }, data || {});
+    if ((action === 'am.style' || action === 'am.humanize') && body.en == null && enAll((CH.docText && CH.docText()) || body.text)) body.en = 1;   // 2026.12.04 영어 1.0: 글 전체가 영어인 문서만 en:1. 한국어 · 섞인 글은 그대로
     var ctl = 'AbortController' in window ? new AbortController() : null;
     var t = ctl ? setTimeout(function () { ctl.abort(); }, ms || 60000) : 0;
     return fetch(url || CFG.api, { method: 'POST', body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined, redirect: 'follow' })
