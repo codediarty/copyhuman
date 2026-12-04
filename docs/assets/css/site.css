@@ -1347,3 +1347,17 @@ a.card:hover .more { color: var(--brand); }
   .rep-v .why li { white-space: normal; padding: 5px 10px; line-height: 1.4; }
   .g3 .gauge-bands { font-size: 12px; } .g3 .gauge-bands small { font-size: 11px; }
 }
+
+/* 2026.12.04 대표 결정 A8: 결과를 보는 동안 아래 고정 줄(휴대폰 · 좁은 창). ch-tool.js rbarPaint */
+.ch-rbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: none; align-items: center; gap: 12px; padding: 10px var(--gutter-r, 16px) max(10px, env(safe-area-inset-bottom, 0px)) var(--gutter-l, 16px); background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--line); box-shadow: 0 -12px 30px -18px rgba(14, 16, 23, .35); }
+.ch-rbar .v { display: flex; flex-direction: column; line-height: 1.15; min-width: 66px; }
+.ch-rbar .v b { font-size: 21px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink, #0e1017); }
+.ch-rbar .v.is-unfit b { color: var(--hi); }
+.ch-rbar .v.is-risk b { color: var(--mid); }
+.ch-rbar .v.is-safe b { color: var(--ok); }
+.ch-rbar .v small { font-size: 11.5px; font-weight: 700; color: var(--mut, #64748b); white-space: nowrap; }
+.ch-rbar .btn { flex: 1; min-height: 50px; padding: 0 14px; font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-rbar .btn[disabled] { opacity: .65; }
+@media (max-width: 899px) { .ch-rbar.on { display: flex; animation: dockIn .3s var(--ease); } .dock.rb-off, .dock.rb-off.on { display: none !important; } }
+@media (max-width: 360px) { .ch-rbar { gap: 8px; } .ch-rbar .v { min-width: 56px; } .ch-rbar .v b { font-size: 19px; } .ch-rbar .btn { font-size: 14px; padding: 0 10px; } }
+@media (prefers-reduced-motion: reduce) { .ch-rbar.on { animation: none; } }

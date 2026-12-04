@@ -521,13 +521,38 @@
     function setStep(n) { steps.forEach(function (li, i) { li.classList.toggle('on', i === n - 1); li.classList.toggle('done', i < n - 1); }); }
     function say(t, info) { if (!msg) return; msg.hidden = !t; msg.className = 'tool-msg' + (info ? ' info' : ''); msg.textContent = t || ''; }
     function count() { var n = ta.value.length; if (cnt) cnt.innerHTML = '<b>' + CH.n(n) + '</b> / ' + CH.n(PAID_MAX) + '자'; }
-    function busy(on) { if (on && !S.busy) histStart(); S.busy = on; runB.disabled = on; $$('[data-act]', out).forEach(function (b) { b.disabled = on; }); }
+    function busy(on) { if (on && !S.busy) histStart(); S.busy = on; runB.disabled = on; $$('[data-act]', out).forEach(function (b) { b.disabled = on; }); rbarSoon(); }
     function show(html) {
       var prog = /class="scan"/.test(html.slice(0, 80));
       if (prog && !out.querySelector('.scan')) progHtml.t0 = Date.now();
       outSec.hidden = false; out.innerHTML = html;
       if (prog) progTick(out); else { clearInterval(progTimer); revealOut(out); histDone(); }
+      rbarSoon();
     }
+    /* 2026.12.04 대표 결정 A8: 휴대폰에서 결과를 보는 동안 결과 안 'AI 작성률 낮추기' 단추가 화면에 없으면 아래 고정 줄(형제 사이트와 같은 방식).
+       고정 줄 단추를 누르면 결과 안 단추를 누른 것과 같음(토큰 · 충전 흐름 그대로). 넓은 화면에서는 보이지 않음(site.css) */
+    var RB = null, rbRaf = 0;
+    function rbarSoon() { if (!rbRaf) rbRaf = window.requestAnimationFrame ? window.requestAnimationFrame(rbarPaint) : setTimeout(rbarPaint, 16); }
+    function rbarPaint() {
+      rbRaf = 0;
+      var go = out.querySelector('.rep-cta [data-act="hum"]'), rep = go && go.closest('.rep, [data-rep]') || out.querySelector('.rep'), dock = document.querySelector('.dock');
+      if (!go || !rep || outSec.hidden) { if (RB) RB.classList.remove('on'); if (dock) dock.classList.remove('rb-off'); return; }
+      if (!RB) {
+        RB = document.createElement('div'); RB.className = 'ch-rbar'; RB.setAttribute('role', 'region'); RB.setAttribute('aria-label', 'AI 작성률 낮추기');
+        document.body.appendChild(RB);
+        RB.addEventListener('click', function (e) { if (!e.target.closest('button')) return; var g = out.querySelector('.rep-cta [data-act="hum"]'); if (g && !g.disabled) g.click(); });
+      }
+      var N = S.res, k = (N && N.band && N.band.key) || 'short', lb = (go.textContent || '').replace(/\s+/g, ' ').trim();
+      var h = '<div class="v is-' + k + '"><b>' + (N && N.rate != null ? N.rate + '%' : '-') + '</b><small>AI 작성률' + (N && N.band ? ' · ' + esc(N.band.ko) : '') + '</small></div>' +
+        '<button class="btn btn-p" type="button"' + (go.disabled || S.busy ? ' disabled' : '') + '>' + esc(lb) + '</button>';
+      if (RB.__h !== h) { RB.innerHTML = h; RB.__h = h; }
+      var vh = window.innerHeight, r = rep.getBoundingClientRect(), c = go.getBoundingClientRect();
+      var on = !S.busy && r.top < vh * 0.5 && r.bottom > vh * 0.4 && !(c.top < vh && c.bottom > 0);
+      RB.classList.toggle('on', on);
+      if (dock) dock.classList.toggle('rb-off', on);   // 결과 줄이 보이는 동안 사이트 아래 줄(검사하기)은 숨김
+    }
+    window.addEventListener('scroll', rbarSoon, { passive: true });
+    window.addEventListener('resize', rbarSoon);
     /* 13.32(2026.11.23 대표 '뒤로가기 누르면 메인화면이나 전화면으로'): 검사 · 다듬기를 시작할 때마다 방문 기록을 하나 남겨,
        뒤로가기를 누르면 사이트를 나가지 않고 이전 화면으로. 기록마다 그때 화면(결과 칸 · 단계)을 기억해 되살림. 처리하는 중에는 그 화면에 머묾 */
     var HV = { on: !!(window.history && history.pushState) && !window.__chHV, cur: 0, n: 0, snaps: {}, hash: location.hash };
