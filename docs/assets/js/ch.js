@@ -641,3 +641,222 @@ var CH_STRIKE = true;
     if (d.readyState === "loading") d.addEventListener("DOMContentLoaded", ready); else ready();   // 1.1: 쪽이 다 뜨기(load)를 기다리지 않음
   } catch (e) { /* 신호 실패는 무시 */ }
 })();
+
+/* 2026.12.04 앱 안 브라우저 안내 1.0(R4)
+   네이버 · 카카오톡 같은 앱 안 브라우저에서 열면 파일 올리기 · 받기가 막힐 수 있어서:
+   1) 파일 칸이 있는 쪽 맨 위에 한 줄 안내와 '크롬으로 열기'(아이폰은 'Safari로 열기') 단추. 닫으면 이 창에서는 다시 안 보임
+   2) 파일을 받을 때 짧은 알림(받기는 막지 않고, 잠시 뒤 저절로 사라짐)
+   대표(19:49) '좀 번거롭게 하는건 싫은데': 손님 흐름을 막는 창은 두지 않음. 단추를 누른 사람에게만 열리지 않을 때의 방법을 보여 줌.
+   저절로 옮기지 않음(결제 뒤 돌아오는 주소를 건드리지 않게). 휴대폰의 앱 안 브라우저에서만 움직임.
+   확인용: 주소 끝에 #iabtest=naver · #iabtest=kakao · #iabtest=ios 를 붙이면 컴퓨터에서도 같은 화면이 나옴(실제로 옮기지는 않음) */
+(function () {
+  'use strict';
+  if (window.__iabOn) return;
+  window.__iabOn = 1;
+  var d = document, ua = navigator.userAgent || '';
+  var T = /iabtest=(naver|kakao|ios)/.exec(location.hash || '');
+  var test = T ? T[1] : '';
+  var android = test ? test !== 'ios' : /Android/i.test(ua);
+  var ios = test ? test === 'ios' : (/iPhone|iPad|iPod/i.test(ua));
+  if (!android && !ios) return;
+  try { if (window.top !== window.self) return; } catch (e0) { return; }
+  try { if (!test && ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true)) return; } catch (e1) { /* 그대로 */ }
+  if (/^\/(live|admin)(\/|$)/.test(location.pathname)) return;
+  var APPS = [
+    [/KAKAOTALK/i, '카카오톡', 'kakao'], [/NAVER\(inapp/i, '네이버 앱'], [/DaumApps/i, '다음 앱'], [/everytimeApp/i, '에브리타임'],
+    [/BAND\//, '밴드'], [/KAKAOSTORY/i, '카카오스토리'], [/Instagram/i, '인스타그램'], [/FBAN|FBAV|FB_IAB|FBIOS/, '페이스북'],
+    [/Barcelona/, '스레드'], [/\bLine\//, '라인', 'line'], [/musical_ly|BytedanceWebview|TikTok/i, '틱톡']
+  ];
+  var app = '', kind = '', i;
+  if (test) { app = test === 'kakao' ? '카카오톡' : '네이버 앱'; kind = test === 'kakao' ? 'kakao' : ''; }
+  else {
+    for (i = 0; i < APPS.length; i++) { if (APPS[i][0].test(ua)) { app = APPS[i][1]; kind = APPS[i][2] || ''; break; } }
+    if (!app) {
+      if (android && /; ?wv\)/.test(ua)) app = '이 앱';
+      else if (ios && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|Whale|DuckDuckGo/.test(ua)) app = '이 앱';
+    }
+  }
+  if (!app) return;
+  try { if (d.documentElement.className.indexOf('is-twa') >= 0) return; } catch (e2) { /* 그대로 */ }
+
+  var BR = android ? (kind ? '다른 브라우저' : '크롬') : 'Safari';
+  var GO = android && !kind ? '크롬으로 열기' : BR + '로 열기';
+  var canOpen = android || !!kind;
+  var mem = {}, barEl = null, ov = null, lastFocus = null, dlShown = false, toastEl = null, toastT = 0;
+
+  function seen(k) { try { return window.sessionStorage.getItem(k) === '1'; } catch (e) { return !!mem[k]; } }
+  function mark(k) { try { window.sessionStorage.setItem(k, '1'); } catch (e) { mem[k] = 1; } }
+  function ev(n) { try { if (typeof window.gtag === 'function') window.gtag('event', n, { iab_app: app }); } catch (e) { /* 무시 */ } }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function here() { return location.href.split('#')[0]; }
+  function hasFile() { return !!d.querySelector('input[type=file]'); }
+
+  function css() {
+    if (d.getElementById('iab-css')) return;
+    var s = d.createElement('style');
+    s.id = 'iab-css';
+    s.textContent =
+      '.iab-bar{display:flex!important;align-items:center!important;gap:8px!important;box-sizing:border-box!important;width:100%!important;margin:0!important;padding:9px 10px 9px 14px!important;' +
+      'background:#FFF5E5!important;border:0!important;border-bottom:1px solid #F1D29C!important;color:#5C3B00!important;font-family:inherit!important;font-size:14px!important;font-weight:500!important;line-height:1.45!important;' +
+      'text-align:left!important;letter-spacing:0!important;position:relative!important;z-index:2147482000!important;float:none!important}' +
+      '.iab-bar.iab-fx{position:fixed!important;left:0!important;right:0!important;bottom:0!important;border-bottom:0!important;border-top:1px solid #F1D29C!important;padding-bottom:calc(9px + env(safe-area-inset-bottom))!important;box-shadow:0 -4px 16px rgba(0,0,0,.12)!important}' +
+      '.iab-t{flex:1 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;color:inherit!important;font:inherit!important;word-break:keep-all!important;overflow-wrap:break-word!important}' +
+      '.iab-t b,.iab-dlg b,.iab-toast b{font-weight:700!important;color:inherit!important}' +
+      '.iab-go,.iab-x,.iab-b,.iab-dx,.iab-tx{-webkit-appearance:none!important;appearance:none!important;box-sizing:border-box!important;margin:0!important;font-family:inherit!important;cursor:pointer!important;text-transform:none!important;letter-spacing:0!important;box-shadow:none!important;text-decoration:none!important;width:auto!important;float:none!important}' +
+      '.iab-go{flex:none!important;border:0!important;border-radius:8px!important;background:#1F2937!important;color:#fff!important;font-size:13px!important;font-weight:700!important;line-height:1!important;padding:0 12px!important;height:36px!important;min-height:36px!important;white-space:nowrap!important}' +
+      '.iab-x{flex:none!important;border:0!important;background:transparent!important;color:#8A6A2E!important;font-size:22px!important;font-weight:400!important;line-height:1!important;padding:0!important;width:32px!important;height:36px!important;min-width:32px!important}' +
+      '.iab-ov{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:2147483000!important;background:rgba(15,23,42,.5)!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;margin:0!important;padding:0!important}' +
+      '.iab-dlg{position:relative!important;box-sizing:border-box!important;width:100%!important;max-width:480px!important;margin:0!important;background:#fff!important;color:#1F2937!important;border-radius:16px 16px 0 0!important;' +
+      'padding:22px 20px 18px!important;padding-bottom:calc(18px + env(safe-area-inset-bottom))!important;box-shadow:0 -8px 28px rgba(0,0,0,.2)!important;text-align:left!important;font-family:inherit!important;font-size:15px!important;line-height:1.6!important;letter-spacing:0!important}' +
+      '.iab-dlg h2{margin:0 36px 10px 0!important;padding:0!important;font-family:inherit!important;font-size:18px!important;font-weight:700!important;line-height:1.4!important;color:#111827!important;letter-spacing:-.01em!important;text-align:left!important}' +
+      '.iab-dlg p{margin:0 0 8px!important;padding:0!important;font-family:inherit!important;font-size:14.5px!important;font-weight:400!important;line-height:1.65!important;color:#374151!important;word-break:keep-all!important;text-align:left!important}' +
+      '.iab-row{display:flex!important;flex-direction:column!important;gap:8px!important;margin:16px 0 0!important;padding:0!important}' +
+      '.iab-b{display:block!important;width:100%!important;height:48px!important;min-height:48px!important;border-radius:10px!important;font-size:15.5px!important;font-weight:700!important;line-height:1!important;padding:0 16px!important;text-align:center!important}' +
+      '.iab-p{border:0!important;background:#1F2937!important;color:#fff!important}' +
+      '.iab-s{border:1px solid #D1D5DB!important;background:#fff!important;color:#374151!important}' +
+      '.iab-dx{position:absolute!important;top:12px!important;right:10px!important;width:40px!important;height:40px!important;border:0!important;background:transparent!important;color:#6B7280!important;font-size:24px!important;line-height:1!important;padding:0!important}' +
+      '.iab-toast{position:fixed!important;left:12px!important;right:12px!important;top:12px!important;top:calc(12px + env(safe-area-inset-top))!important;z-index:2147483001!important;box-sizing:border-box!important;max-width:520px!important;margin:0 auto!important;' +
+      'background:#111827!important;color:#fff!important;border-radius:12px!important;padding:12px 44px 12px 14px!important;font-family:inherit!important;font-size:14px!important;font-weight:400!important;line-height:1.55!important;text-align:left!important;word-break:keep-all!important;overflow-wrap:anywhere!important;box-shadow:0 8px 24px rgba(0,0,0,.25)!important}' +
+      '.iab-tx{position:absolute!important;top:6px!important;right:6px!important;width:34px!important;height:34px!important;border:0!important;background:transparent!important;color:#D1D5DB!important;font-size:20px!important;line-height:1!important;padding:0!important}' +
+      '.iab-go:focus-visible,.iab-x:focus-visible,.iab-b:focus-visible,.iab-dx:focus-visible,.iab-tx:focus-visible{outline:3px solid #2563EB!important;outline-offset:2px!important}';
+    (d.head || d.documentElement).appendChild(s);
+  }
+
+  function toast(html, ms) {
+    if (!d.body) return;
+    if (toastEl && toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
+    clearTimeout(toastT);
+    toastEl = d.createElement('div');
+    toastEl.className = 'iab-toast';
+    toastEl.setAttribute('role', 'status');
+    toastEl.innerHTML = html + '<button type="button" class="iab-tx" aria-label="알림 닫기">×</button>';
+    d.body.appendChild(toastEl);
+    var el = toastEl;
+    el.querySelector('.iab-tx').addEventListener('click', function () { if (el.parentNode) el.parentNode.removeChild(el); });
+    toastT = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ms || 6000);
+  }
+
+  function legacyCopy(u) {
+    try {
+      var ta = d.createElement('textarea');
+      ta.value = u; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+      d.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, u.length);
+      var ok = d.execCommand('copy');
+      d.body.removeChild(ta);
+      return !!ok;
+    } catch (e) { return false; }
+  }
+  function copyUrl() {
+    var u = here();
+    var done = function (ok) {
+      ev('iab_copy');
+      toast(ok ? '주소를 복사했어요. ' + BR + ' 주소창에 붙여 넣어 주세요.' : '아래 주소를 길게 눌러 복사해 주세요.<br>' + esc(u), ok ? 5000 : 15000);
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(u).then(function () { done(true); }, function () { done(legacyCopy(u)); });
+        return;
+      }
+    } catch (e) { /* 아래로 */ }
+    done(legacyCopy(u));
+  }
+
+  function closeDlg() {
+    if (!ov) return;
+    if (ov.parentNode) ov.parentNode.removeChild(ov);
+    ov = null;
+    d.removeEventListener('keydown', onKey, true);
+    try { if (lastFocus && lastFocus.focus) lastFocus.focus(); } catch (e) { /* 그대로 */ }
+  }
+  function onKey(e) { if (e.key === 'Escape' || e.keyCode === 27) { e.preventDefault(); closeDlg(); } }
+  function dlg(title, body, btns) {
+    closeDlg();
+    lastFocus = d.activeElement;
+    ov = d.createElement('div');
+    ov.className = 'iab-ov';
+    var h = '<div class="iab-dlg" role="dialog" aria-modal="true" aria-labelledby="iabT"><button type="button" class="iab-dx" aria-label="닫기">×</button><h2 id="iabT">' + title + '</h2>' + body + '<div class="iab-row">';
+    for (var k = 0; k < btns.length; k++) h += '<button type="button" class="iab-b ' + (btns[k].p ? 'iab-p' : 'iab-s') + '" data-iab="' + k + '">' + btns[k].t + '</button>';
+    ov.innerHTML = h + '</div></div>';
+    d.body.appendChild(ov);
+    ov.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t === ov || (t.closest && t.closest('.iab-dx'))) { closeDlg(); return; }
+      var b = t.closest ? t.closest('[data-iab]') : null;
+      if (b) btns[+b.getAttribute('data-iab')].f();
+    });
+    d.addEventListener('keydown', onKey, true);
+    var p = ov.querySelector('.iab-p');
+    if (p) { try { p.focus(); } catch (e) { /* 그대로 */ } }
+  }
+
+  function steps(failed) {
+    var how = android ? '화면의 <b>⋮</b> 또는 <b>⋯</b> 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 주세요.'
+      : '화면의 <b>⋯</b> 메뉴나 <b>공유</b> 단추에서 <b>Safari로 열기</b>를 눌러 주세요.';
+    dlg(failed ? '바로 열리지 않았나요?' : BR + '에서 열어 주세요',
+      (failed ? '' : '<p><b>' + app + '</b> 안에서는 파일을 올리거나 결과 파일을 받을 때 막힐 수 있어요.</p>') +
+      '<p>' + how + '</p><p>메뉴가 없으면 주소를 복사해 ' + BR + ' 주소창에 붙여 넣어 주세요.</p>',
+      [{ t: '주소 복사', p: 1, f: copyUrl }, { t: '닫기', f: closeDlg }]);
+  }
+  function openOut() {
+    if (test) return true;   // 확인용: 옮기지 않고 '바로 열리지 않았나요?' 쪽을 보여 줌
+    var u = here();
+    if (kind === 'kakao') location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u);
+    else if (kind === 'line') location.href = u + (u.indexOf('?') < 0 ? '?' : '&') + 'openExternalBrowser=1';
+    else if (android) location.href = 'intent://' + u.replace(/^https?:\/\//i, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+    else return false;
+    return true;
+  }
+  function go() {
+    ev('iab_open');
+    closeDlg();
+    if (!canOpen || !openOut()) { steps(false); return; }
+    var left = false;
+    var onVis = function () { if (d.visibilityState === 'hidden') left = true; };
+    var onHide = function () { left = true; };
+    d.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', onHide);
+    setTimeout(function () {
+      d.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', onHide);
+      if (!left && d.visibilityState !== 'hidden') steps(true);
+    }, 2200);
+  }
+  function bar() {
+    if (barEl) return true;
+    if (seen('iab_x') || !d.body || !hasFile()) return false;
+    barEl = d.createElement('div');
+    barEl.className = 'iab-bar';
+    barEl.setAttribute('role', 'region');
+    barEl.setAttribute('aria-label', '앱 안 브라우저 안내');
+    barEl.innerHTML = '<p class="iab-t"><b>' + app + '</b> 안에서는 파일 올리기 · 받기가 안 될 수 있어요.</p>' +
+      '<button type="button" class="iab-go">' + GO + '</button><button type="button" class="iab-x" aria-label="안내 닫기">×</button>';
+    d.body.insertBefore(barEl, d.body.firstChild);
+    barEl.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t.closest) return;
+      if (t.closest('.iab-x')) { mark('iab_x'); if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl); ev('iab_x'); }
+      else if (t.closest('.iab-go')) go();
+    });
+    try {   // 맨 위가 고정된 머리글에 가려지면 화면 아래에 붙임
+      var r = barEl.getBoundingClientRect(), top = d.elementFromPoint(Math.max(1, Math.min(window.innerWidth - 2, r.left + r.width / 2)), r.top + Math.min(r.height - 2, 8));
+      if (r.height && top && top !== barEl && !barEl.contains(top)) barEl.className += ' iab-fx';
+    } catch (e3) { /* 그대로 */ }
+    ev('iab_show');
+    return true;
+  }
+  function tryBar() { try { bar(); } catch (e) { /* 그대로 */ } }
+
+  css();
+  d.addEventListener('click', function (e) {   // 파일을 받을 때(내려받기 링크를 누르거나 스크립트가 누를 때): 받기는 그대로 두고 알림만
+    var t = e.target;
+    if (dlShown || !t || t.nodeType !== 1 || !t.closest || t.closest('.iab-ov,.iab-bar,.iab-toast')) return;
+    if (!t.closest('a[download]')) return;
+    dlShown = true;
+    ev('iab_dl');
+    setTimeout(function () { toast('<b>' + app + '</b> 안에서는 파일이 안 받아질 수 있어요. 안 받아지면 결과를 복사해 두고, 다음부터는 ' + BR + '에서 열어 주세요.', 12000); }, 400);
+  }, true);
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', tryBar); else tryBar();
+  if (d.readyState === 'complete') setTimeout(tryBar, 1500);
+  else window.addEventListener('load', function () { tryBar(); setTimeout(tryBar, 1500); });
+})();
