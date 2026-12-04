@@ -903,12 +903,13 @@
     /* ③ 휴머나이징(토큰) */
     function humanize() {
       var t = S.lastT || canon(ta.value); if (!t) return;
-      var C = chunk(t), need = CH.costParts('pro', C.parts);
+      var C = chunk(t), need = CH.costParts('pro', C.parts), more = S.prevAfter != null;   // 2026.12.04 '더 줄이기'(moreHum)일 때만 서버에 strong:1(HUM 2.6 강하게 줄이기). 처음 1회는 그대로
       gate(need, 'AI 휴머나이징', function () {
         busy(true); show(progHtml(HUM_T, 0, C.parts.length, TECH_NOTE, 'hum', t)); toOut();
         var tp = toneReq(t, false), doneH = 0;   // 2.0 글마다 정한 말투(모르면 서버 자동)
         par(C.parts, function (part, i) {
-          return CH.call('am.humanize', { text: part, tone: tp, variant: 0, pass: CH.pass.code, ci: i }, 150000).then(function (r) { if (tp === 'auto' && (r.tone === 'plain' || r.tone === 'keep')) tp = r.tone; show(progHtml(HUM_T, ++doneH, C.parts.length, TECH_NOTE, 'hum', t)); return r; });
+          var dq = { text: part, tone: tp, variant: 0, pass: CH.pass.code, ci: i }; if (more) dq.strong = 1;
+          return CH.call('am.humanize', dq, 150000).then(function (r) { if (tp === 'auto' && (r.tone === 'plain' || r.tone === 'keep')) tp = r.tone; show(progHtml(HUM_T, ++doneH, C.parts.length, TECH_NOTE, 'hum', t)); return r; });
         }, function () { return tp !== 'auto'; }).then(function (rs) {
           var text = rs.map(function (r, i) { return (i ? C.seps[i - 1] : '') + (r.text || ''); }).join('');
           var bc = 0, ba = 0, ac = 0, aa = 0, changed = 0;
