@@ -305,7 +305,7 @@
       var N = Math.min(pdf.numPages, MAXPDF), pages = [], total = 0, FONT = pdfFont();
       var next = function (k) {
         if (k > N || total > MAXC * 1.2) return Promise.resolve();
-        return pdf.getPage(k).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { var lines = pdfLines(tc.items, FONT); pages.push(lines); lines.forEach(function (l) { total += l.t.length; }); return next(k + 1); });
+        return pdf.getPage(k).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { var lines = pdfLines(tc.items, FONT); pages.push(lines); lines.forEach(function (l) { total += l.t.replace(/\s+/g, '').length; }); return next(k + 1); });   // 2026.12.04 빈칸은 빼고 셈(줄이 바르게 이어져 빈칸이 늘면서 아주 긴 PDF의 끝쪽을 덜 읽던 것)
       };
       return next(1).then(function () { var t = pdfParas(pages); try { pdf.destroy(); } catch (e) { /* 그대로 */ } return t; });
     }).then(function (text) {
@@ -337,7 +337,11 @@
       if (grp.length > 1) {
         var lo = Infinity, hi = -Infinity, back = false;
         grp.forEach(function (g) { if (!g.s) return; if (g.x < hi - g.fs * 0.5 && g.x > lo - g.fs * 0.5) back = true; lo = Math.min(lo, g.x); hi = Math.max(hi, g.x + g.w); });
-        if (back) grp.sort(function (a, b) { return a.x - b.x || a.i - b.i; });
+        if (back) {
+          var eol = grp.some(function (g) { return g.it.hasEOL; });
+          grp.sort(function (a, b) { return a.x - b.x || a.i - b.i; });
+          if (eol) grp = grp.map(function (g, k) { var e = k === grp.length - 1; return !!g.it.hasEOL === e ? g : { it: Object.assign({}, g.it, { hasEOL: e }) }; });   // 줄 끝 표시는 맨 오른쪽 조각으로 옮김
+        }
       }
       for (var k = 0; k < grp.length; k++) out.push(grp[k].it);
       grp = [];
@@ -345,10 +349,11 @@
     items.forEach(function (it, i) {
       if (!it || typeof it.str !== 'string') return;
       var tr = it.transform || [1, 0, 0, 1, 0, 0], fs = fsOf(it);
-      if (it.hasEOL || !it.str) { flush(); out.push(it); return; }   // pdf.js 가 알려 준 줄 끝은 그대로
+      if (!it.str) { flush(); out.push(it); return; }   // pdf.js 가 알려 준 줄 끝(빈 조각)은 그대로
       if (grp.length && Math.abs(tr[5] - gy) > fs * 0.5) flush();   // 줄 나누기(pdfLines)와 같은 기준
       if (!grp.length) gy = tr[5];
       grp.push({ it: it, x: tr[4], w: it.width || 0, fs: fs, s: !!it.str.trim(), i: i });
+      if (it.hasEOL) flush();   // 줄 끝 표시가 붙은 글자 조각도 그 줄과 함께 늘어놓음(따로 떨어진 '(1980' 이 쪽 번호로 지워지던 것)
     });
     flush();
     return out;
