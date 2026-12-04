@@ -642,9 +642,10 @@ var CH_STRIKE = true;
   } catch (e) { /* 신호 실패는 무시 */ }
 })();
 
-/* 2026.12.04 앱 안 브라우저 안내 1.0(R4)
+/* 2026.12.04 앱 안 브라우저 안내 1.1(R4)
    네이버 · 카카오톡 같은 앱 안 브라우저에서 열면 파일 올리기 · 받기가 막힐 수 있어서:
    1) 파일 칸이 있는 쪽 맨 위에 한 줄 안내와 '크롬으로 열기'(아이폰은 'Safari로 열기') 단추. 닫으면 이 창에서는 다시 안 보임
+      머리글이 화면 위에 고정된 쪽(카피클린 아임웹)은 머리글을 가리지 않게 머리글 바로 아래에 둠(1.1)
    2) 파일을 받을 때 짧은 알림(받기는 막지 않고, 잠시 뒤 저절로 사라짐)
    대표(19:49) '좀 번거롭게 하는건 싫은데': 손님 흐름을 막는 창은 두지 않음. 단추를 누른 사람에게만 열리지 않을 때의 방법을 보여 줌.
    저절로 옮기지 않음(결제 뒤 돌아오는 주소를 건드리지 않게). 휴대폰의 앱 안 브라우저에서만 움직임.
@@ -699,7 +700,7 @@ var CH_STRIKE = true;
       '.iab-bar{display:flex!important;align-items:center!important;gap:8px!important;box-sizing:border-box!important;width:100%!important;margin:0!important;padding:9px 10px 9px 14px!important;' +
       'background:#FFF5E5!important;border:0!important;border-bottom:1px solid #F1D29C!important;color:#5C3B00!important;font-family:inherit!important;font-size:14px!important;font-weight:500!important;line-height:1.45!important;' +
       'text-align:left!important;letter-spacing:0!important;position:relative!important;z-index:2147482000!important;float:none!important}' +
-      '.iab-bar.iab-fx{position:fixed!important;left:0!important;right:0!important;bottom:0!important;border-bottom:0!important;border-top:1px solid #F1D29C!important;padding-bottom:calc(9px + env(safe-area-inset-bottom))!important;box-shadow:0 -4px 16px rgba(0,0,0,.12)!important}' +
+      '.iab-bar.iab-ab{position:absolute!important;left:0!important;right:0!important;box-shadow:0 4px 12px rgba(0,0,0,.08)!important}' +
       '.iab-t{flex:1 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;color:inherit!important;font:inherit!important;word-break:keep-all!important;overflow-wrap:break-word!important}' +
       '.iab-t b,.iab-dlg b,.iab-toast b{font-weight:700!important;color:inherit!important}' +
       '.iab-go,.iab-x,.iab-b,.iab-dx,.iab-tx{-webkit-appearance:none!important;appearance:none!important;box-sizing:border-box!important;margin:0!important;font-family:inherit!important;cursor:pointer!important;text-transform:none!important;letter-spacing:0!important;box-shadow:none!important;text-decoration:none!important;width:auto!important;float:none!important}' +
@@ -822,26 +823,75 @@ var CH_STRIKE = true;
       if (!left && d.visibilityState !== 'hidden') steps(true);
     }, 2200);
   }
+  function covering(el) {   // 이 안내 줄을 덮고 있는, 화면 위에 고정된 넓은 머리글(없으면 null)
+    var r = el.getBoundingClientRect();
+    if (!r.height || !d.elementsFromPoint) return null;
+    var xs = [r.left + 12, r.left + r.width / 2, r.right - 12], ys = [r.top + 4, r.bottom - 4], a, b, k, list, e, fr;
+    for (a = 0; a < xs.length; a++) {
+      for (b = 0; b < ys.length; b++) {
+        list = d.elementsFromPoint(xs[a], ys[b]);
+        for (k = 0; k < list.length; k++) {
+          e = list[k];
+          if (e === el || el.contains(e) || e === d.body || e === d.documentElement) continue;
+          if (window.getComputedStyle(e).position !== 'fixed') continue;
+          fr = e.getBoundingClientRect();
+          if (fr.width >= window.innerWidth * 0.5 && fr.top <= r.top + 4 && fr.bottom < window.innerHeight * 0.5) return e;
+        }
+      }
+    }
+    return null;
+  }
+  function place() {   // 1.1: 맨 위에 두되, 고정 머리글에 가려지면 머리글 높이만큼 비워 둔 칸 바로 뒤(없으면 머리글 바로 아래에 겹쳐)
+    if (barEl.parentNode) barEl.parentNode.removeChild(barEl);
+    barEl.className = 'iab-bar';
+    barEl.style.removeProperty('top');
+    d.body.insertBefore(barEl, d.body.firstChild);
+    var F = covering(barEl);
+    if (!F) return;
+    var hb = Math.round(F.getBoundingClientRect().bottom), sp = null, e, er, pos, old, oldP;
+    d.body.removeChild(barEl);
+    if ((window.pageYOffset || 0) < 2) {
+      old = F.style.getPropertyValue('visibility'); oldP = F.style.getPropertyPriority('visibility');
+      try {
+        F.style.setProperty('visibility', 'hidden', 'important');
+        e = d.elementFromPoint(window.innerWidth / 2, Math.max(1, hb - 2));
+      } catch (x) { e = null; } finally {
+        if (old) F.style.setProperty('visibility', old, oldP); else F.style.removeProperty('visibility');
+      }
+      while (e && e !== d.body && e !== d.documentElement) {
+        er = e.getBoundingClientRect(); pos = window.getComputedStyle(e).position;
+        if (pos === 'fixed' || pos === 'absolute') break;
+        if (er.top <= 1 && Math.abs(er.bottom - hb) <= 3 && er.width >= window.innerWidth * 0.5) { sp = e; break; }
+        e = e.parentElement;
+      }
+    }
+    if (sp && sp.parentNode) {
+      sp.parentNode.insertBefore(barEl, sp.nextSibling);
+      if (!covering(barEl)) return;
+      sp.parentNode.removeChild(barEl);
+    }
+    barEl.className = 'iab-bar iab-ab';
+    barEl.style.setProperty('top', hb + 'px', 'important');
+    d.body.appendChild(barEl);
+  }
   function bar() {
-    if (barEl) return true;
+    if (barEl) {   // 나중에 생긴 고정 머리글이 덮으면 다시 자리 잡기(쪽 맨 위에 있을 때만)
+      if (barEl.parentNode && (window.pageYOffset || 0) < 2 && covering(barEl)) place();
+      return true;
+    }
     if (seen('iab_x') || !d.body || !hasFile()) return false;
     barEl = d.createElement('div');
-    barEl.className = 'iab-bar';
     barEl.setAttribute('role', 'region');
     barEl.setAttribute('aria-label', '앱 안 브라우저 안내');
     barEl.innerHTML = '<p class="iab-t"><b>' + app + '</b> 안에서는 파일 올리기 · 받기가 안 될 수 있어요.</p>' +
       '<button type="button" class="iab-go">' + GO + '</button><button type="button" class="iab-x" aria-label="안내 닫기">×</button>';
-    d.body.insertBefore(barEl, d.body.firstChild);
     barEl.addEventListener('click', function (e) {
       var t = e.target;
       if (!t.closest) return;
-      if (t.closest('.iab-x')) { mark('iab_x'); if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl); ev('iab_x'); }
+      if (t.closest('.iab-x')) { mark('iab_x'); if (barEl.parentNode) barEl.parentNode.removeChild(barEl); ev('iab_x'); }
       else if (t.closest('.iab-go')) go();
     });
-    try {   // 맨 위가 고정된 머리글에 가려지면 화면 아래에 붙임
-      var r = barEl.getBoundingClientRect(), top = d.elementFromPoint(Math.max(1, Math.min(window.innerWidth - 2, r.left + r.width / 2)), r.top + Math.min(r.height - 2, 8));
-      if (r.height && top && top !== barEl && !barEl.contains(top)) barEl.className += ' iab-fx';
-    } catch (e3) { /* 그대로 */ }
+    place();
     ev('iab_show');
     return true;
   }
