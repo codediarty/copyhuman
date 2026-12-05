@@ -11,7 +11,7 @@
   'use strict';
   var ROOT = (document.body && document.body.getAttribute('data-root')) || '/';
   var VER = (function () { var s = document.querySelector('script[src*="textin.js"]'); var m = s && /[?&]v=([\w.-]+)/.exec(s.getAttribute('src') || ''); return m ? m[1] : ''; })();
-  var MAXB = 30 * 1024 * 1024, MAXC = 200000, MAXPDF = 300;   // 2026.11.22 글은 20만 자까지(AIMarker 13.30 과 같게)
+  var MAXB = 50 * 1024 * 1024, MAXC = 200000, MAXPDF = 300;   // 2026.11.22 글은 20만 자까지(AIMarker 13.30 과 같게) · 2026.12.05 파일은 50MB까지(대표: 30 → 50MB)
   var ACCEPT = '.hwp,.hwpx,.docx,.pdf,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   var W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   var MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
@@ -545,7 +545,7 @@
   var KIND = { hwp: '한글', hwpx: '한글', docx: '워드', pdf: 'PDF', txt: '텍스트', md: '텍스트' };
   function read(file) {
     if (!file) return Promise.reject(err('파일을 고르지 않았어요.'));
-    if (file.size > MAXB) return Promise.reject(err('30MB보다 큰 파일은 열지 않아요. 글을 복사해 붙여 넣어 주세요.', 'BIG'));
+    if (file.size > MAXB) return Promise.reject(err('50MB보다 큰 파일은 열지 않아요. 글을 복사해 붙여 넣어 주세요.', 'BIG'));
     if (!file.size) return Promise.reject(err('빈 파일이에요.', 'EMPTY'));
     var name = String(file.name || '파일');
     return (file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer()).then(function (ab) {
