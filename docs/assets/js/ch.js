@@ -262,7 +262,8 @@ var CH_STRIKE = true;
     if (opt.pick && PK_OLD[opt.pick]) opt.pick = PK_OLD[opt.pick];
     close();
     lastFocus = document.activeElement; onDone = opt.done || null;
-    var direct = CH.payReady(), list = packs(), t0 = Date.now(), need = Math.max(0, +opt.need || 0), humI = /^(plan|hum|ckhum)$/.test(opt.intent || '');   // 11.22 다듬기(휴머나이징)로 연 충전 창
+    var direct = CH.payReady(), list = packs(), t0 = Date.now(), need = Math.max(0, +opt.need || 0), humI = /^(plan|hum|ckhum)$/.test(opt.intent || '');
+    var tkh = opt.intent && CH.tkdoc ? String(CH.tkdoc) : ''; CH.tkdoc = '';   // 2026.12.05 결제 페이지 '이어서 낮출 문서' 칸(글은 보내지 않음)   // 11.22 다듬기(휴머나이징)로 연 충전 창
     var rec = (opt.pick && list.filter(function (x) { return x.id === opt.pick; })[0]) || recPack(opt.recNeed || opt.need || 0, list);
     var mail0 = CH.sget('ch_mail'), tail = P.code ? P.norm(P.code).slice(-4) : '';
     box = document.createElement('div');
@@ -310,9 +311,9 @@ var CH_STRIKE = true;
     function cur() { var v = ($('input[name=pk]:checked', box) || {}).value; return list.filter(function (x) { return x.id === v; })[0] || rec; }
     function paint() {
       var p = cur(), go = $('[data-go]', box), pay = $('[data-pay]', box), sh = $('[data-shop]', box);
-      if (go) { go.href = shopUrl(p); go.innerHTML = CH.ico('lock') + '<span><span class="go-pk">' + CH.esc(p.name) + ' ' + CH.n(p.tok) + '토큰 · </span>' + CH.n(p.price) + '원 결제하기</span>'; }
+      if (go) { go.href = shopUrl(p) + tkh; go.innerHTML = CH.ico('lock') + '<span><span class="go-pk">' + CH.esc(p.name) + ' ' + CH.n(p.tok) + '토큰 · </span>' + CH.n(p.price) + '원 결제하기</span>'; }
       if (pay) pay.innerHTML = '<span><span class="go-pk">' + CH.esc(p.name) + ' ' + CH.n(p.tok) + '토큰 · </span>' + CH.n(p.price) + '원 결제하고 바로 코드 받기</span>';
-      if (sh) sh.href = shopUrl(p);
+      if (sh) sh.href = shopUrl(p) + tkh;
     }
     paint();
     box.addEventListener('change', function (e) { if (e.target.name === 'pk') paint(); });

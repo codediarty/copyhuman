@@ -583,6 +583,47 @@
     function setChip(html) { if (!chip) return; chip.hidden = !html; chip.innerHTML = html || ''; var x = $('button', chip); if (x) x.addEventListener('click', clearFile); }
     function clearFile() { S.src = null; S.file = null; S.ck = null; S.docName = ''; setChip(''); if (fileIn) fileIn.value = ''; }
     function saveDraft() { CH.ssset('ch_draft', { text: ta.value.slice(0, PAID_MAX), kind: kind(), at: Date.now(), doc: S.docName }); }
+    /* 2026.12.05 대표 11:20('결제하면 자동으로 화면 전환 · 코드도 자동 · 개선도 자동'): 충전하러 갈 때 하던 일(글 · 올린 파일)을 이 브라우저에만 6시간 맡겨 둠
+       (localStorage ch_job + IndexedDB 'job', 서버로 보내지 않음). 결제 완료 화면이 결제 창을 이 사이트 ?code= 로 열거나 메일 단추로 열면, 그 창이 맡겨 둔 글로
+       하던 일(다듬기 · 상세 결과)을 바로 이어서 함. 맡겨 둔 일은 한 창에서 한 번만(잡으면 지움) */
+    function jobSave(intent) {
+      try {
+        localStorage.setItem('ch_job', JSON.stringify({ id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), intent: intent || '', text: ta.value.slice(0, PAID_MAX), kind: kind(), doc: S.docName || '' }));
+        if (S.file) idb('readwrite', function (st) { return st.put({ name: S.file.name, type: S.file.type, blob: S.file }, 'job'); }); else idb('readwrite', function (st) { return st.delete('job'); });
+      } catch (e) { /* 저장 칸이 모자라면 예전처럼(메일 단추 · 코드 넣기 뒤 단추) */ }
+    }
+    function jobTake(cur) {
+      try {
+        var j = JSON.parse(localStorage.getItem('ch_job') || 'null');
+        if (!j || !j.text || Date.now() - (j.at || 0) > 6 * 3600 * 1000) return null;
+        if (String(cur || '').replace(/\s+/g, '') && cur !== j.text) return null;   // 이 창에 다른 글이 있으면 그 글이 먼저(맡겨 둔 일은 그대로)
+        localStorage.removeItem('ch_job');
+        return j;
+      } catch (e) { return null; }
+    }
+    function jobResume(j, pr) {
+      ta.value = j.text; count(); S.docName = j.doc || ''; S.lastT = ''; S.res = null;
+      say('결제한 토큰으로 하던 일을 이어서 합니다.', true);
+      var fp = TI() ? idb('readonly', function (st) { return st.get('job'); }).then(function (v) {
+        if (!v || !v.blob) return;
+        var fl = new File([v.blob], v.name, { type: v.type || '' });
+        return TI().read(fl).then(function (r) { S.src = r; S.ck = null; S.file = fl; S.docName = fl.name; });
+      }).catch(function () { /* 원본 파일 없이(워드로 받기) */ }) : Promise.resolve();
+      Promise.all([pr || Promise.resolve(), fp]).then(function () {
+        idb('readwrite', function (st) { return st.delete('job'); });
+        if (!CH.pass.code) return;
+        S.skipAsk = true;
+        if (j.intent === 'hum') humanize(); else if (j.intent === 'full') fullCheck(); else S.skipAsk = false;
+      });
+    }
+    function tkInfo() {   // 결제 페이지 '이어서 낮출 문서' 칸에 보일 이름 · 글자 수 · 종류 · 검사한 AI 작성률(글은 보내지 않음. 공통 코드가 그 탭에만 두고 주소에서 바로 지움)
+      try {
+        var t = ta.value; if (!t.replace(/\s+/g, '')) return '';
+        var nm = String(S.docName || ''), m = /\.([a-z0-9]{2,5})$/i.exec(nm);
+        var o = { v: 1, b: '카피휴먼', n: nm.slice(0, 80), c: t.length, k: m ? m[1].toLowerCase() : '', f: nm ? 1 : 0, p: nm ? 0 : 1, r: S.res && typeof S.res.rate === 'number' ? S.res.rate : -1, u: location.origin + '/' };
+        return '#tkdoc=' + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      } catch (e) { return ''; }
+    }
 
     ta.addEventListener('input', count);
     count();
@@ -601,7 +642,7 @@
     /* 주소로 받은 코드(?code=) */
     try {
       var q = new URLSearchParams(location.search), qc = q.get('code') || q.get('pass');
-      if (qc) { CH.pass.set(qc); history.replaceState(null, '', location.pathname + location.hash); CH.pass.refresh(); }
+      if (qc) { CH.pass.set(qc); history.replaceState(null, '', location.pathname + location.hash); var pr0 = CH.pass.refresh(), jb = jobTake(ta.value); if (jb) jobResume(jb, pr0); }   // 2026.12.05 결제 창 · 메일 단추로 열린 창: 맡겨 둔 일 이어서
     } catch (e) { /* 그대로 */ }
 
     /* 파일 */
@@ -864,20 +905,22 @@
       var rm0 = CH.rateMul(), list = Math.round(need / rm0 * 10) / 10, rn = Math.max(list, journey());
       function again() { gate(Math.round(list * CH.rateMul() * 10) / 10, name, go, intent); }
       if (CH.server.state === 'off') {
-        saveDraft();
+        saveDraft(); jobSave(intent); CH.tkdoc = tkInfo();
         CH.buy({ need: list, recNeed: rn, needText: needLine(list, name) + more(intent), title: intent === 'full' ? '토큰으로 ' + name + ' 이어서 하기' : '지금 충전하고 AI 작성률을 낮추세요', intent: intent });   // 11.22 대표 문구(다듬기로 연 충전 창 머리)
         return;
       }
       if (!CH.pass.code) {
-        saveDraft();
+        saveDraft(); jobSave(intent); CH.tkdoc = tkInfo();
         CH.buy({ need: list, recNeed: rn, needText: needLine(list, name) + more(intent), title: intent === 'full' ? name + '에 쓸 토큰 충전' : '지금 충전하고 AI 작성률을 낮추세요', intent: intent, done: again });
         return;
       }
       var l = CH.pass.left();
       if (l != null && l < need) {
         if (CH.payReady() && rm0 >= 1) {   // 지금 코드에 바로 더할 수 있을 때: 모자란 만큼만
+          jobSave(intent); CH.tkdoc = tkInfo();
           CH.buy({ need: need - l, recNeed: Math.max(need - l, rn - l), needText: '남은 토큰 <b>' + CH.tk(l) + '</b> · 필요한 토큰 <b>' + CH.tk(need) + '</b> · 모자란 토큰 <b>' + CH.tk(need - l) + '</b>' + more(intent), title: '토큰이 조금 모자라요', intent: intent, done: again });
         } else {   // 새로 충전한 토큰은 새 코드로 오므로, 새 코드가 이 일을 다 할 수 있는 토큰으로 보여 줌
+          jobSave(intent); CH.tkdoc = tkInfo();
           CH.buy({ need: list, recNeed: rn, needText: '지금 코드에 남은 토큰 <b>' + CH.tk(l) + '</b> · 이 글 ' + esc(name) + '에 필요한 토큰 <b>' + CH.tk(need) + '</b><br>새로 충전한 토큰은 새 코드로 옵니다. 새 코드로는 이 글에 <b>' + CH.tk(list) + '토큰</b>이 듭니다.' + more(intent), title: '토큰이 모자라요', intent: intent, done: again });
         }
         return;
