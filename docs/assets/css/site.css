@@ -1219,6 +1219,13 @@ a.card:hover .more { color: var(--brand); }
 .hz-mail:hover, .hz-mail[aria-expanded="true"] { color: var(--brand-ink); }
 .hz-mail:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .hz-mail:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+/* 2026.12.18 다듬은 글 화면: 아래 단추 줄을 빼고 위 단추 칸에 모음(받는 형식 · 메일로 받기 · 복사) */
+.hz-subl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 18px; }
+.hz-dl-t { display: grid; gap: 1px; text-align: left; line-height: 1.25; }
+.hz-dl-t small { font-size: 12px; font-weight: 600; opacity: .7; letter-spacing: -.01em; }
+.hz-dl-t .sep { display: none; }
+@media (max-width: 600px) { .hz-subl { justify-content: center; } }
+@media (max-width: 520px) { .hz-dl-t { text-align: center; } }
 .hz-top + .rep-mail { margin: 16px 0 4px; padding: 14px 16px 15px; border: 1px solid var(--line); border-radius: 12px; }
 @media (max-width: 600px) { .hz-act-w { align-items: stretch; width: 100%; } .hz-mail { justify-content: center; padding: 6px 2px; } }
 .hz-rep { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 16px 0 4px; padding: 13px 16px; border: 1px dashed var(--line2); border-radius: 12px; background: var(--bg2); }
