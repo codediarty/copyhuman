@@ -974,9 +974,9 @@
        · '더 줄이기 · N토큰'(다듬은 글로 바로 한 번 더 휴머나이징, 받는 파일 형식은 처음 올린 파일 그대로) */
     function humAct(res) {
       var more = CH.costParts('pro', chunk(res.text).parts), lb = dlLabel();
-      return '<div class="hz-act-w"><div class="hz-act"><button class="btn btn-p hz-dl" type="button" data-act="docx" title="' + esc(lb) + '" aria-label="AI 작성률 낮춘 파일 다운로드(' + esc(lb) + ')">' + ico('down') + '<span>AI 작성률 낮춘 파일 다운로드</span></button>' +
+      return '<div class="hz-act-w"><div class="hz-act"><button class="btn btn-p hz-dl" type="button" data-act="docx" title="' + esc(lb) + '" aria-label="AI 작성률 낮춘 파일 다운로드(' + esc(lb) + ')">' + ico('down') + '<span class="hz-dl-t"><span>AI 작성률 낮춘 파일 다운로드</span><small><i class="sep"> · </i>' + esc(lb.replace(/으?로 받기$/, '')) + '</small></span></button>' +   // 2026.12.18 아래 단추 줄을 빼면서 받는 형식을 여기에
         '<button class="btn btn-g hz-more" type="button" data-act="more" title="다듬은 글로 한 번 더 휴머나이징합니다">' + ico('refresh') + '<span>더 줄이기 · ' + CH.tk(more) + '토큰</span></button></div>' +
-        '<button class="hz-mail" type="button" data-act="mail" aria-expanded="false">' + ico('mail') + '<span>파일을 메일로도 받기</span></button></div>';   // 2026.12.02
+        '<div class="hz-subl" data-noprint><button class="hz-mail" type="button" data-act="mail" aria-expanded="false">' + ico('mail') + '<span>파일을 메일로도 받기</span></button><button class="hz-mail" type="button" data-act="copy">' + ico('copy') + '<span>다듬은 글 복사</span></button></div></div>';   // 2026.12.02 · 2026.12.18 대표: 아래 단추 줄은 빼고 복사는 여기로
     }
     function moreHum() {
       if (!S.hum || S.busy) return;
@@ -1019,7 +1019,6 @@
         (res.first != null && res.after != null ? '<p class="fine">더 줄이기 ' + (res.round - 1) + '번째 · 처음 글 AI 작성률 ' + res.first + '% → 지금 ' + res.after + '%</p>' : '') +
         (res.tone ? '<p class="fine">' + esc(res.tone) + '</p>' : '') +
         '<div class="legend"><span class="l-new"><i></i>바뀐 문장</span></div><div class="doc" tabindex="0">' + diffHtml(res.src, res.text) + '</div>' +
-        '<div class="acts"><button class="btn btn-p" type="button" data-act="copy">다듬은 글 복사</button><button class="btn btn-g" type="button" data-act="docx">' + ico('down') + dlLabel() + '</button><button class="btn btn-g" type="button" data-act="again">다듬은 글로 다시 검사</button></div>' +
         '<p class="fine">다듬은 결과는 엔진 기준의 추정이며 다른 검사기의 결과를 보장하지 않습니다. 제출 전에 뜻 · 수치 · 인용이 원문과 같은지 꼭 읽어 보세요.</p></div></article>';
     }
     /* 맛보기(첫 문단) */
