@@ -1025,8 +1025,7 @@
         '<div class="rep-sec"><div class="hz-top"><div class="hz-stats">' + (down ? '<div class="hz-stat"><span>다듬기 전 AI 작성률</span><b>' + res.before + '%</b></div><div class="hz-stat"><span>다듬은 뒤 AI 작성률</span><b class="down">' + res.after + '%</b></div>' : '') + '<div class="hz-stat"><span>다듬기 방식</span><b style="font-size:18px">원문 최대한 유지</b></div></div>' + humAct(res) + '</div>' + (res.repDone ? '' : humRepOffer(res)) +
         (res.first != null && res.after != null ? '<p class="fine">더 줄이기 ' + (res.round - 1) + '번째 · 처음 글 AI 작성률 ' + res.first + '% → 지금 ' + res.after + '%</p>' : '') +
         (res.tone ? '<p class="fine">' + esc(res.tone) + '</p>' : '') +
-        '<div class="legend"><span class="l-new"><i></i>바뀐 문장</span></div><div class="doc" tabindex="0">' + diffHtml(res.src, res.text) + '</div>' +
-        '<p class="fine">다듬은 결과는 엔진 기준의 추정이며 다른 검사기의 결과를 보장하지 않습니다. 제출 전에 뜻 · 수치 · 인용이 원문과 같은지 꼭 읽어 보세요.</p></div></article>';
+        '</div></article>';   // 2026.12.18 대표: 아래 '바뀐 문장' 글 칸과 '엔진 기준의 추정' 안내는 뺌(같은 말이 약관 · 모든 쪽 바닥글에 있음)
     }
     /* 맛보기(첫 문단) */
     function taste(text, label) {
@@ -1089,7 +1088,7 @@
         '<div data-pane="pairs" class="pairs">' + res.pairs.map(function (p, i) { return '<div class="pair"><div><small>' + (i + 1) + ' · ' + LVK[p.lv] + ' · 원문</small>' + esc(p.a) + '</div><div><small>다듬은 문장</small>' + diffHtml(p.a, p.b) + '</div></div>'; }).join('') + '</div>' +
         '<div data-pane="full" hidden><div class="doc" tabindex="0">' + diffHtml(res.src, res.text) + '</div></div>' +
         '<div class="acts"><button class="btn btn-p" type="button" data-act="copypairs">대조표 복사</button><button class="btn btn-g" type="button" data-act="copy">전체 글 복사</button><button class="btn btn-g" type="button" data-act="docx">' + ico('down') + '워드 파일로 받기</button><button class="btn btn-g" type="button" data-act="again">다듬은 글로 다시 검사</button></div>' +
-        '<p class="fine">한글(HWP) 원본에는 대조표를 보며 같은 문장을 바꿔 넣으세요. 다듬은 결과는 엔진 기준의 추정이며 카피킬러 등 다른 검사기의 결과를 보장하지 않습니다.</p></div></article>' + restHtml;
+        '<p class="fine">한글(HWP) 원본에는 대조표를 보며 같은 문장을 바꿔 넣으세요.</p></div></article>' + restHtml;
     }
 
     /* 결과 영역의 단추 */
