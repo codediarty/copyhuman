@@ -880,7 +880,7 @@
         var rows = planRows(N2, t, res.done).filter(function (r) { return r.target === 0 || r.target < (res.target || 100); });
         restHtml = '<section class="pay"><div class="pay-h"><span class="eyebrow">남은 AI 패턴 문장</span><h3>아직 ' + res.restN + '개 문장이 AI 패턴으로 남아 있습니다</h3><p>' + (res.target ? '목표 ' + res.target + '% 미만' + (okTarget ? '은 맞췄지만' : '에 아직 못 미쳐') + ', ' : '') + '마저 다듬으면 더 내려갑니다. 다듬는 비용만 빠집니다.</p></div>' + (rows.length ? planTable(rows, { allLabel: '남은 문장 모두', allBtn: '남은 문장 모두 다듬기' }) : '') + '</section>';
       }
-      return '<article class="rep"><header class="rep-h"><div><small>' + (res.target ? '목표 ' + res.target + '% 미만 다듬기' : 'AI 패턴 문장 모두 다듬기') + '</small><h3>' + (okTarget ? '목표를 맞췄습니다' : '다듬었지만 목표에 조금 못 미쳤습니다') + '</h3></div><dl class="rep-meta"><dt>처리일시</dt><dd>' + nowStr() + '</dd><dt>바꾼 문장</dt><dd>' + res.changed + ' / ' + res.pairs.length + '</dd></dl></header>' +
+      return '<article class="rep"><header class="rep-h"><div><small>' + (res.target ? '목표 ' + res.target + '% 미만 다듬기' : 'AI 패턴 문장 모두 다듬기') + '</small><h3>' + (okTarget ? '목표를 맞췄습니다' : '다듬었지만 목표에 조금 못 미쳤습니다') + '</h3></div><dl class="rep-meta"><dt>처리일시</dt><dd>' + nowStr() + '</dd><dt>다듬기 방식</dt><dd>원문 최대한 유지</dd></dl></header>' +
         '<div class="rep-sec"><div class="hz-stats"><div class="hz-stat"><span>다듬기 전 AI 작성률</span><b>' + res.before + '%</b></div><div class="hz-stat"><span>다듬은 뒤 AI 작성률</span><b class="down">' + res.after + '%</b></div><div class="hz-stat"><span>다듬은 문장에 남은 AI 몫</span><b>' + CH.n(res.redo) + '자</b></div></div>' +
         (res.toneNote ? '<p class="fine">' + esc(res.toneNote) + '</p>' : '') +
         '<p class="fine">' + (res.rem ? '다듬은 뒤 수치는 바꾼 문장과 말투만 바꾼 나머지 문장을 같은 기준으로 다시 잰 값입니다.' : '다듬은 뒤 수치는 바꾼 문장을 다시 잰 AI 몫에 바꾸지 않은 문장의 AI 몫을 더한 값입니다.') + ' 다른 검사기를 보장하지 않습니다.</p>' +
@@ -1012,9 +1012,10 @@
       }, 'humrep');
     }
     function humHtml(res) {
-      var down = res.before != null && res.after != null;
-      return '<article class="rep" data-rep="hum"><header class="rep-h"><div><small>카피휴먼 AI 휴머나이징</small><h3>다듬은 글</h3></div><dl class="rep-meta"><dt>처리일시</dt><dd>' + nowStr() + '</dd><dt>글자 수</dt><dd>' + CH.n(res.text.length) + '자</dd></dl></header>' +
-        '<div class="rep-sec"><div class="hz-top"><div class="hz-stats">' + (down ? '<div class="hz-stat"><span>다듬기 전 AI 작성률</span><b>' + res.before + '%</b></div><div class="hz-stat"><span>다듬은 뒤 AI 작성률</span><b class="down">' + res.after + '%</b></div>' : '') + '<div class="hz-stat"><span>바꾼 곳</span><b>' + CH.n(res.changed) + '</b></div></div>' + humAct(res) + '</div>' + (res.repDone ? '' : humRepOffer(res)) +
+      var down = res.before != null && res.after != null, same = down && res.after === res.before && res.changed > 0;   // 2026.12.18 대표: 숫자가 그대로면 '변화 없음' 대신 카피킬러에서 확인해 보라는 말(바꾼 곳 수 · 안전 구간은 말하지 않음)
+      var ht = res.changed === 0 ? '바꿀 곳이 거의 없었습니다' : same ? '개선한 문서를 카피킬러에서 확인해 보세요' : '다듬은 글';
+      return '<article class="rep" data-rep="hum"><header class="rep-h"><div><small>카피휴먼 AI 휴머나이징</small><h3>' + ht + '</h3>' + (same ? '<p class="fine" style="margin-top:4px">검사기마다 AI 문장을 판단하는 기준이 달라, 결과가 다르게 나올 수 있어요.</p>' : '') + '</div><dl class="rep-meta"><dt>처리일시</dt><dd>' + nowStr() + '</dd><dt>글자 수</dt><dd>' + CH.n(res.text.length) + '자</dd></dl></header>' +
+        '<div class="rep-sec"><div class="hz-top"><div class="hz-stats">' + (down ? '<div class="hz-stat"><span>다듬기 전 AI 작성률</span><b>' + res.before + '%</b></div><div class="hz-stat"><span>다듬은 뒤 AI 작성률</span><b class="down">' + res.after + '%</b></div>' : '') + '<div class="hz-stat"><span>다듬기 방식</span><b style="font-size:18px">원문 최대한 유지</b></div></div>' + humAct(res) + '</div>' + (res.repDone ? '' : humRepOffer(res)) +
         (res.first != null && res.after != null ? '<p class="fine">더 줄이기 ' + (res.round - 1) + '번째 · 처음 글 AI 작성률 ' + res.first + '% → 지금 ' + res.after + '%</p>' : '') +
         (res.tone ? '<p class="fine">' + esc(res.tone) + '</p>' : '') +
         '<div class="legend"><span class="l-new"><i></i>바뀐 문장</span></div><div class="doc" tabindex="0">' + diffHtml(res.src, res.text) + '</div>' +
@@ -1030,7 +1031,7 @@
       var p = CH.server.state === 'off' ? Promise.resolve(lite()) : CH.call('am.humanize', { text: first, tone: label ? 'keep' : toneReq(t, false) }, 90000).catch(function (e) { if (e && (e.code === 'OFF' || e.code === 'SLOW')) return lite(); throw e; });
       p.then(function (r) {
         var box2 = document.createElement('article'); box2.className = 'rep';
-        box2.innerHTML = '<header class="rep-h"><div><small>' + esc(label || '첫 문단 미리보기') + '</small><h3>이렇게 다듬어집니다</h3></div><dl class="rep-meta"><dt>바꾼 곳</dt><dd>' + CH.n(r.changes || 0) + '</dd>' + (r.taste && r.taste.before != null ? '<dt>AI 작성률</dt><dd>' + r.taste.before + '% → ' + r.taste.after + '%</dd>' : '') + '<dt>엔진</dt><dd>' + (r.engine === 'lite' ? 'CH-Lite' : 'HUM ' + engV(r.hum, '1.4')) + '</dd></dl></header>' +
+        box2.innerHTML = '<header class="rep-h"><div><small>' + esc(label || '첫 문단 미리보기') + '</small><h3>이렇게 다듬어집니다</h3></div><dl class="rep-meta"><dt>다듬기 방식</dt><dd>원문 최대한 유지</dd>' + (r.taste && r.taste.before != null ? '<dt>AI 작성률</dt><dd>' + r.taste.before + '% → ' + r.taste.after + '%</dd>' : '') + '<dt>엔진</dt><dd>' + (r.engine === 'lite' ? 'CH-Lite' : 'HUM ' + engV(r.hum, '1.4')) + '</dd></dl></header>' +
           '<div class="rep-sec"><div class="pairs"><div class="pair"><div><small>원문</small>' + esc(r.src || first) + '</div><div><small>다듬은 문장</small>' + diffHtml(r.src || first, r.text || '') + '</div></div></div>' +
           '<p class="fine">' + (r.engine === 'lite' ? '간이 엔진 미리보기입니다. 실제 휴머나이징은 서버 엔진(HUM)이 글 전체를 문장마다 확인하며 다듬습니다.' : '무료 미리보기는 첫 문단만 다듬어 보여 드립니다.' + (r.taste && r.taste.before != null ? ' 같은 판정 기준으로 다시 재면 이 문단의 AI 작성률이 ' + r.taste.before + '%에서 ' + r.taste.after + '%가 됩니다.' : '') + ' 무엇을 왜 바꿨는지는 전체 결과에서 문장마다 보입니다.') + '</p>' +
           '<div class="acts"><button class="btn btn-p" type="button" data-act="' + (S.ck && label ? 'ckhum' : 'hum') + '">' + (S.ck && label ? '걸린 부분 AI 작성률 낮추기 · ' + CH.tk(CH.costParts('pro', spanParts(S.ck.spans).map(function (q) { return q.text; }))) + '토큰' : '글 전체 휴머나이징 · ' + CH.tk(CH.costParts('pro', chunk(t).parts)) + '토큰') + '</button></div></div>';
@@ -1077,7 +1078,7 @@
         restHtml = '<section class="pay"><div class="pay-h"><span class="eyebrow">남은 표시 영역</span><h3>아직 ' + res.rest.length + '곳 · ' + CH.n(rs) + '자가 표시된 채 남아 있습니다</h3><p>' + (est != null ? '남은 영역만으로도 예상 AI작성률은 ' + est + '%입니다. ' : '') + '지금 이어서 다듬으면 ' + CH.tk(rtok) + '토큰이 빠집니다.</p></div>' +
           '<div class="acts"><button class="btn btn-p" type="button" data-act="ckplan" data-rg="' + rsel.join(',') + '">남은 ' + res.rest.length + '곳 마저 다듬기</button></div></section>';
       }
-      return '<article class="rep"><header class="rep-h"><div><small>표시된 문장 휴머나이징</small><h3>원문 · 다듬은 문장 대조표</h3></div><dl class="rep-meta"><dt>다듬은 영역</dt><dd>' + regCount(res.pairs) + '곳</dd><dt>바꾼 곳</dt><dd>' + res.changed + '곳</dd></dl></header>' +
+      return '<article class="rep"><header class="rep-h"><div><small>표시된 문장 휴머나이징</small><h3>원문 · 다듬은 문장 대조표</h3></div><dl class="rep-meta"><dt>다듬은 영역</dt><dd>' + regCount(res.pairs) + '곳</dd><dt>다듬기 방식</dt><dd>원문 최대한 유지</dd></dl></header>' +
         '<div class="rep-sec"><div class="seg-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="pairs">대조표</button><button type="button" role="tab" aria-selected="false" data-tab="full">반영한 전체 글</button></div>' +
         '<div data-pane="pairs" class="pairs">' + res.pairs.map(function (p, i) { return '<div class="pair"><div><small>' + (i + 1) + ' · ' + LVK[p.lv] + ' · 원문</small>' + esc(p.a) + '</div><div><small>다듬은 문장</small>' + diffHtml(p.a, p.b) + '</div></div>'; }).join('') + '</div>' +
         '<div data-pane="full" hidden><div class="doc" tabindex="0">' + diffHtml(res.src, res.text) + '</div></div>' +
