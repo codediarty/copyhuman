@@ -974,15 +974,22 @@
        · '더 줄이기 · N토큰'(다듬은 글로 바로 한 번 더 휴머나이징, 받는 파일 형식은 처음 올린 파일 그대로) */
     function humAct(res) {
       var more = CH.costParts('pro', chunk(res.text).parts), lb = dlLabel();
-      return '<div class="hz-act-w"><div class="hz-act"><button class="btn btn-p hz-dl" type="button" data-act="docx" title="' + esc(lb) + '" aria-label="AI 작성률 낮춘 파일 다운로드(' + esc(lb) + ')">' + ico('down') + '<span class="hz-dl-t"><span>AI 작성률 낮춘 파일 다운로드</span><small><i class="sep"> · </i>' + esc(lb.replace(/으?로 받기$/, '')) + '</small></span></button>' +   // 2026.12.18 아래 단추 줄을 빼면서 받는 형식을 여기에
+      return '<div class="hz-act-w"><div class="hz-act"><button class="btn btn-p hz-dl" type="button" data-act="docx" title="' + esc(lb) + '" aria-label="AI 작성률 낮춘 파일 다운로드(' + esc(lb) + ')">' + ico('down') + (/^원래 형식/.test(lb) ? '<span>AI 작성률 낮춘 파일 다운로드</span>' : '<span class="hz-dl-t"><span>AI 작성률 낮춘 파일 다운로드</span><small><i class="sep"> · </i>워드 파일</small></span>') + '</button>' +   // 2026.12.18 대표: 올린 형식 그대로면 형식은 안 적음(붙여 넣은 글처럼 워드로 줄 때만)
         '<button class="btn btn-g hz-more" type="button" data-act="more" title="다듬은 글로 한 번 더 휴머나이징합니다">' + ico('refresh') + '<span>더 줄이기 · ' + CH.tk(more) + '토큰</span></button></div>' +
-        '<div class="hz-subl" data-noprint><button class="hz-mail" type="button" data-act="mail" aria-expanded="false">' + ico('mail') + '<span>파일을 메일로도 받기</span></button><button class="hz-mail" type="button" data-act="copy">' + ico('copy') + '<span>다듬은 글 복사</span></button></div></div>';   // 2026.12.02 · 2026.12.18 대표: 아래 단추 줄은 빼고 복사는 여기로
+        '<div class="hz-subl" data-noprint><button class="hz-mail" type="button" data-act="mail" aria-expanded="false">' + ico('mail') + '<span>파일을 메일로도 받기</span></button><button class="hz-mail" type="button" data-act="newdoc">' + ico('file') + '<span>새 문서로 시작하기</span></button></div></div>';   // 2026.12.02 · 2026.12.18 대표: 아래 단추 줄은 빼고, '다듬은 글 복사' 대신 '새 문서로 하기'
     }
     function moreHum() {
       if (!S.hum || S.busy) return;
       var prev = S.hum;
       ta.value = prev.text; count(); S.lastT = prev.text; S.prevAfter = prev.after != null ? prev.after : prev.before;
       saveDraft(); S.skipAsk = true; humanize();
+    }
+    function newDoc() {   // 2026.12.18 대표: 다듬은 글 화면의 '새 문서로 하기'. 글 · 올린 파일 · 결과 칸을 비우고 올리기 칸으로(지난 결과 ch_last 는 그대로 둠)
+      if (S.busy) return;
+      clearInterval(progTimer);
+      ta.value = ''; count(); S.lastT = ''; S.hum = null; S.res = null; S.prevAfter = null; clearFile(); saveDraft();
+      out.innerHTML = ''; outSec.hidden = true; setStep(1);
+      try { var r = box.getBoundingClientRect(); window.scrollTo({ top: Math.max(0, r.top + window.scrollY - 80), behavior: 'smooth' }); } catch (e) { /* 그대로 */ }
     }
     /* 2026.12.02 대표('이미 휴머나이징 한 사람에게 상세 결과확인서를 받는 선택권, 받고 싶으면 토큰을 또 내는 것. 메인은 다듬은 파일 다운로드 · 메일'):
        다듬은 글 화면 수치 · 단추 줄 아래 한 줄. 누르면 다듬은 글 전체를 검사(100자당 0.3토큰)해 이 화면 아래에 상세 결과확인서(PDF 저장 가능) */
@@ -1104,6 +1111,7 @@
           else if (a === 'copy') { if (S.hum) CH.copy(S.hum.text); }
           else if (a === 'copypairs') { if (S.hum && S.hum.pairs) CH.copy(S.hum.pairs.map(function (p, i) { return '[' + (i + 1) + '] 원문\n' + p.a + '\n[' + (i + 1) + '] 다듬은 문장\n' + p.b; }).join('\n\n')); }
           else if (a === 'docx') download();
+          else if (a === 'newdoc') newDoc();   // 2026.12.18 대표: 새 문서로
           else if (a === 'more') moreHum();   // 13.34 더 줄이기
           else if (a === 'again') { if (S.hum) { ta.value = S.hum.text; count(); S.ck = null; setChip(''); run(); } }
           else if (a === 'pdf') pdfDl(b.closest('.rep'));   // 2026.12.02 18:32 PDF 파일로(안 되면 인쇄 창)
