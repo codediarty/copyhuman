@@ -99,7 +99,7 @@
     var b = this; b.disabled = true; say($('#admGateMsg'), '보내는 중…', 'ok');
     AM.call('am.adm', { op: 'link' }, 30000).then(function (r) {
       if (!r || !r.ok) throw r || {};
-      say($('#admGateMsg'), '운영자 메일로 관리 링크를 보냈습니다. 메일의 단추를 눌러 들어오세요(스팸함도 확인해 주세요).', 'ok');
+      say($('#admGateMsg'), '운영자 메일로 관리 링크를 보냈습니다. 메일의 버튼을 눌러 들어오세요(스팸함도 확인해 주세요).', 'ok');
     }).catch(function (e) { say($('#admGateMsg'), (e && e.message) || '보내지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); })
       .then(function () { setTimeout(function () { b.disabled = false; }, 4000); });
   });
