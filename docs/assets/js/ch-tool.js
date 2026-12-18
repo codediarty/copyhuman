@@ -1200,7 +1200,7 @@
         CH.toast('상세 결과서 PDF를 내려받았어요. 다운로드 폴더를 확인해 주세요.');
         return true;
       }).catch(function () {
-        if (!auto) printRep(art); else CH.toast('PDF를 바로 내려받지 못했어요. 결과서 위의 \'상세 결과서 다운로드\' 단추를 눌러 주세요.');
+        if (!auto) printRep(art); else CH.toast('PDF를 바로 내려받지 못했어요. 결과서 위의 \'상세 결과서 다운로드\' 버튼을 눌러 주세요.');
         return false;
       }).then(function (ok) { if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); } return ok; });
     }
@@ -1242,7 +1242,7 @@
           pn.innerHTML = '<p class="rm-ok">' + ico('check') + '<span><b>' + esc(to) + '</b>로 보냈어요. 몇 분 안에 도착해요. 안 보이면 스팸함도 확인해 주세요.</span></p>';
         }).catch(function (er) {
           sb.disabled = false; msg2.className = 'rm-msg err';
-          msg2.textContent = (er && er.message && !/^[A-Z_]+$/.test(er.message) ? er.message : '지금은 보내지 못했어요.') + ' PDF 저장 단추로도 받을 수 있어요.';
+          msg2.textContent = (er && er.message && !/^[A-Z_]+$/.test(er.message) ? er.message : '지금은 보내지 못했어요.') + ' PDF 저장 버튼으로도 받을 수 있어요.';
         });
       });
     }
@@ -1303,7 +1303,7 @@
     }
     function download(auto) {
       if (!S.hum || !TI()) return;
-      var T0 = TI(), T = { newPdf: T0.newPdf, exportSame: T0.exportSame, newDocx: T0.newDocx, save: function (b, n) { T0.save(b, n); if (auto === true) CH.toast('AI 작성률 낮춘 파일을 내려받았어요(' + n + '). 안 보이면 다운로드 단추를 눌러 주세요.'); } }, s = S.src, k = outKind(), base = (S.docName || '카피휴먼').replace(/\.[a-z0-9]+$/i, '');
+      var T0 = TI(), T = { newPdf: T0.newPdf, exportSame: T0.exportSame, newDocx: T0.newDocx, save: function (b, n) { T0.save(b, n); if (auto === true) CH.toast('AI 작성률 낮춘 파일을 내려받았어요(' + n + '). 안 보이면 다운로드 버튼을 눌러 주세요.'); } }, s = S.src, k = outKind(), base = (S.docName || '카피휴먼').replace(/\.[a-z0-9]+$/i, '');
       var cutAt = s && s.text && s.text.length > PAID_MAX ? PAID_MAX : 0;   // 한 번에 다듬는 글자 수를 넘는 파일은 뒤쪽 원래 글을 이어 붙임
       var whole = S.hum.text + (cutAt ? s.text.slice(cutAt) : '');
       var fail = function () { CH.toast('파일을 만들지 못했어요. 복사해서 붙여 넣어 주세요.'); };
