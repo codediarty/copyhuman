@@ -777,6 +777,8 @@
     var T = kind === 'docx' ? docxToks(el) : hwpxToks(el), N = String(text), O = '';
     if (T.unsafe) return false;
     T.forEach(function (t) { t.a = O.length; if (t.k !== 'a') O += t.s; else if (t.w) O += t.w; t.b = O.length; });
+    var lead0 = (/^\s*/.exec(O) || [''])[0], trail0 = lead0.length < O.length ? (/\s*$/.exec(O) || [''])[0] : '';
+    if (N) N = lead0 + N + trail0;   // 2026.12.20 문단 앞뒤 빈칸(들여쓰기)은 그대로(.hwp 쓰기와 같게)
     var B = T.filter(function (t) { return t.k !== 't'; });                      // 자리(글 없는 것 · 지킬 글)
     var cuts = [];   // 자리마다 새 글 위치 [시작, 끝]
     if (B.length) {
