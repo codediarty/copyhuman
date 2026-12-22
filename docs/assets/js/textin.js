@@ -1057,6 +1057,8 @@
     });
   }
   var SER = function (dom) { return new XMLSerializer().serializeToString(dom).replace(/^(<\?xml[^>]*\?>)?/, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'); };
+  var U8 = function (s) { return new TextEncoder().encode(String(s)); };   // 2026.12.22: 글은 UTF-8 바이트로 바꿔 넣음. JSZip 이 긴 글을 16KB씩 나눠 바꿀 때 경계에 걸린 4바이트 글자(옛 한자 책 이름 괄호처럼 한컴이 쓰는 4바이트 특수 문자)가 반쪽으로 깨져, 한글이 '파일이 손상되었습니다'로 열던 것 막음
+  var CUT1K = function (s) { s = String(s).slice(0, 1000); return /[\uD800-\uDBFF]$/.test(s) ? s.slice(0, -1) : s; };   // 미리 보기 글 1,000자 자르기에서도 반쪽 글자가 남지 않게
   function exportSame(src, newText, opt) {   // 원본(.docx · .hwpx · .hwp)에서 바뀐 문단만. opt.cutAt: 20만 자에서 잘라 넣은 글이면 뒤쪽은 원래 글 그대로
     var doc = src && src.doc; if (!doc) return Promise.resolve(null);
     newText = canon(newText);
@@ -1070,11 +1072,11 @@
     });
     var z = doc.zip;
     if (doc.kind === 'docx') {
-      z.file(doc.path, SER(doc.dom));
+      z.file(doc.path, U8(SER(doc.dom)));
       return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }).then(function (b) { return { blob: b, ext: 'docx', changed: P.length - kept, kept: kept }; });
     }
-    doc.doms.forEach(function (d) { z.file(d.path, SER(d.dom)); });
-    if (z.file('Preview/PrvText.txt')) z.file('Preview/PrvText.txt', canon(newText).slice(0, 1000));
+    doc.doms.forEach(function (d) { z.file(d.path, U8(SER(d.dom))); });
+    if (z.file('Preview/PrvText.txt')) z.file('Preview/PrvText.txt', U8(CUT1K(canon(newText))));
     if (z.file('mimetype')) z.file('mimetype', 'application/hwp+zip', { compression: 'STORE' });
     return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/hwp+zip' }).then(function (b) { return { blob: b, ext: 'hwpx', changed: P.length - kept, kept: kept }; });
   }
@@ -1088,8 +1090,8 @@
       z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
       z.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
       z.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="' + W + '"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:eastAsia="Malgun Gothic" w:hAnsi="Malgun Gothic" w:cs="Malgun Gothic"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
-      z.file('docProps/core.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + xesc(title || '') + '</dc:title><dc:creator></dc:creator></cp:coreProperties>');
-      z.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="' + W + '"><w:body>' + ps + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1440" w:bottom="1440" w:left="1440" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>');
+      z.file('docProps/core.xml', U8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + xesc(title || '') + '</dc:title><dc:creator></dc:creator></cp:coreProperties>'));
+      z.file('word/document.xml', U8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="' + W + '"><w:body>' + ps + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1440" w:bottom="1440" w:left="1440" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>'));
       return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     });
   }
